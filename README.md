@@ -1,0 +1,334 @@
+# Weekly Atlas
+
+Free, ready-to-use offline map files for US states, rebuilt every week from
+[OpenStreetMap](https://www.openstreetmap.org/) and hosted on GitHub Releases.
+
+Download a state and draw a full street map with no server, no account and no API key. Each state is
+one [PMTiles](https://github.com/protomaps/PMTiles) file of vector tiles in the
+[OpenMapTiles](https://openmaptiles.org/schema/) schema, so MapLibre and stock OpenMapTiles styles
+work on it unchanged.
+
+> **Independent project.** OpenStreetMap is a trademark of the OpenStreetMap Foundation. This project
+> is not endorsed by or affiliated with the OpenStreetMap Foundation, nor with OpenMapTiles, MapTiler,
+> Geofabrik or GitHub. The maps come with **no warranty** and must not be relied on for safety:
+> see [Legal](#legal).
+
+## States
+
+| State | File | Size | OpenStreetMap data from |
+| --- | --- | --- | --- |
+<!-- states-table -->
+| Washington | `washington.pmtiles` | first build pending | |
+| Idaho | `idaho.pmtiles` | first build pending | |
+| Oregon | `oregon.pmtiles` | first build pending | |
+<!-- /states-table -->
+
+This table shows the first build. Each week's sizes and dates are in that week's
+[release notes](https://github.com/McDunkinY/weekly-atlas/releases/latest) and in
+[`index.json`](https://github.com/McDunkinY/weekly-atlas/releases/latest/download/index.json).
+
+More states are coming, up to all 50 states, the District of Columbia and Puerto Rico.
+
+## Download
+
+Every week's release holds:
+
+| File | What it is |
+| --- | --- |
+| `index.json` | Every state in the release: file names, sizes, checksums, data date, bounds. Apps read this first. |
+| `<state>.pmtiles` | The whole state as vector tiles, zoom 0 to 14. |
+| `states.geojson` | A simplified outline of each state, to tell which state a point is in. |
+| `SHA256SUMS` | Checksums of every file, for downloading by hand. |
+
+Stable addresses that always point at the newest release:
+
+```
+https://github.com/McDunkinY/weekly-atlas/releases/latest/download/index.json
+https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington.pmtiles
+```
+
+A fixed week, which never changes while that release is kept:
+
+```
+https://github.com/McDunkinY/weekly-atlas/releases/download/2026-12-07/washington.pmtiles
+```
+
+State file names are the lower-case, hyphenated state name, as Geofabrik names them: `washington`,
+`new-york`, `district-of-columbia`, `puerto-rico`. A name never changes once published.
+
+Releases are tagged with their build date (`2026-12-07`). A new one is built every Sunday at 06:00
+UTC, and the last 4 are kept.
+
+## Using a file
+
+**Download it whole.** A plain HTTPS GET of the address above. Check the file against `sha256` in
+`index.json` (or `SHA256SUMS`).
+
+```sh
+curl -LO https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington.pmtiles
+```
+
+**Stream it.** PMTiles readers fetch only the tiles they need with HTTP Range requests. GitHub
+answers a release download with a redirect to its file storage, which takes Range requests. Follow
+the redirect once and reuse the address it gives for a few minutes; it expires, so fetch the
+redirect again when it does.
+
+```sh
+url=$(curl -sI https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington.pmtiles \
+  | awk 'tolower($1)=="location:" {print $2}' | tr -d '\r')
+curl -s -r 0-126 "$url" | xxd | head   # the 127-byte PMTiles header
+```
+
+**Draw it.** Any PMTiles-aware client works, for example MapLibre with the
+[pmtiles](https://www.npmjs.com/package/pmtiles) protocol, or the
+[PMTiles viewer](https://pmtiles.io/) with a downloaded file. Point a stock OpenMapTiles style (such
+as [OSM Bright](https://github.com/openmaptiles/osm-bright-gl-style) or
+[Positron](https://github.com/openmaptiles/positron-gl-style)) at it as its `openmaptiles` source.
+
+**Stay up to date.** Compare `osm_date` or `sha256` in the latest `index.json` with what you have.
+
+## Attribution
+
+The data is © OpenStreetMap contributors, under the
+[Open Database Licence](https://www.openstreetmap.org/copyright). The tiles follow the OpenMapTiles
+schema, which asks for credit too.
+
+**Anyone showing a map made from these files must show this credit, with its links:**
+
+> [© OpenMapTiles](https://openmaptiles.org/) [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+
+The same text is in every `index.json` (`attribution`), in every release's notes and in every
+file's metadata. See [DATA-LICENSE.md](DATA-LICENSE.md) for the data licence.
+
+### Credits
+
+Weekly Atlas is built from other people's open work:
+
+| What | Used for | Licence |
+| --- | --- | --- |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | All map data | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| [OpenMapTiles](https://openmaptiles.org/) schema | Layer and attribute design of the tiles | [CC-BY 4.0](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md) (credit required, as above) |
+| [Geofabrik](https://download.geofabrik.de/) | State extracts and `.poly` outlines | ODbL (OpenStreetMap data) |
+| [OSM water polygons](https://osmdata.openstreetmap.de/data/water-polygons.html), osmdata.openstreetmap.de | Oceans and coastline | ODbL (OpenStreetMap data) |
+| [Natural Earth](https://www.naturalearthdata.com/) | Low-zoom land, lakes and boundaries | Public domain |
+| OpenMapTiles lake centerlines | Lake label placement | Derived from OpenStreetMap data |
+| [Planetiler](https://github.com/onthegomap/planetiler) and its [OpenMapTiles profile](https://github.com/openmaptiles/planetiler-openmaptiles) | Building the tiles | Apache 2.0 and BSD-3-Clause |
+| [Osmium](https://osmcode.org/osmium-tool/) | Merging extracts | GPL 3.0 (run as a tool, not distributed) |
+| [PMTiles](https://github.com/protomaps/PMTiles) by Protomaps | File format | BSD-3-Clause |
+
+Planetiler and Osmium are downloaded at build time and are not part of this repository or its
+releases.
+
+## File format
+
+Each state file is a [PMTiles v3](https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md)
+archive of gzip-compressed Mapbox Vector Tiles, zoom 0 to 14, in the OpenMapTiles schema as
+[Planetiler](https://github.com/onthegomap/planetiler)'s OpenMapTiles profile writes it. All
+standard layers are there: `transportation`, `transportation_name`, `building` (with heights),
+`water`, `waterway`, `landcover`, `landuse`, `park`, `poi`, `place`, `housenumber`, `boundary`,
+`aeroway`, `aerodrome_label`, `mountain_peak` and `water_name`.
+
+**Border tiles are complete.** Each state is built from its own extract merged with its neighbours',
+and only the tiles that touch the state's outline are kept. So a tile on a state line holds the roads
+and buildings on both sides, and two neighbouring files hold the same copy of their shared border
+tiles at street zooms; an app can use whichever file it has. At low zooms, where one tile spans
+several states, a tile also reaches states beyond the neighbours and shows only what's in the merged
+extracts. The outline is Geofabrik's, which runs a little past the state line, so the outlines of
+neighbouring states overlap slightly. A point in the overlap is in both files.
+
+Along the Canadian and Mexican borders, a file holds only what Geofabrik's US extracts include, which
+is a narrow strip past the border.
+
+### Extra layers
+
+These carry data the OpenMapTiles schema leaves out. They are in zoom 14 tiles only. An attribute
+that isn't tagged in OpenStreetMap is left out of the feature.
+
+#### `parking_area` (polygons)
+
+Parking lots and garages: OpenStreetMap areas tagged `amenity=parking`.
+
+| Attribute | Type | Meaning |
+| --- | --- | --- |
+| `osm_id` | number | OpenStreetMap way or relation id |
+| `parking` | string | The `parking` tag: `surface`, `multi-storey`, `underground`, `rooftop`, `street_side`, … |
+| `name` | string | Name |
+| `access` | string | The `access` tag: `yes`, `customers`, `private`, … |
+| `fee` | string | The `fee` tag: `yes`, `no`, … |
+| `capacity` | number | Number of spaces, when tagged as a whole number |
+| `levels` | number | Number of levels, from `parking:levels` or else `building:levels` |
+
+#### `parking_entrance` (points)
+
+Entrances to garages: nodes tagged `amenity=parking_entrance`.
+
+| Attribute | Type | Meaning |
+| --- | --- | --- |
+| `osm_id` | number | OpenStreetMap node id |
+| `parking` | string | The `parking` tag, usually `underground` or `multi-storey` |
+| `access` | string | The `access` tag |
+| `level` | string | The `level` tag as written, e.g. `-1` |
+
+#### `road_feature` (points)
+
+Traffic signals, stop and give-way signs, and railway crossings.
+
+| Attribute | Type | Meaning |
+| --- | --- | --- |
+| `osm_id` | number | OpenStreetMap node id |
+| `class` | string | `traffic_signals` (`highway=traffic_signals`), `stop` (`highway=stop`), `give_way` (`highway=give_way`), or `rail_crossing` (`railway=level_crossing` or `railway=crossing`) |
+| `direction` | string | `forward`, `backward` or `both`, relative to the way the sign is on, when tagged (`direction`, or `traffic_signals:direction`, `stop:direction`, `give_way:direction`) |
+| `all_way` | boolean | On `stop` only: `true` for an all-way stop (`stop=all`), otherwise `false` |
+
+A node tagged as two things (say a stop sign at a level crossing) gives one point for each.
+
+#### `speed_limit` (lines)
+
+Roads (`highway=*`) with a `maxspeed`, `maxspeed:forward` or `maxspeed:backward` tag.
+
+| Attribute | Type | Meaning |
+| --- | --- | --- |
+| `osm_id` | number | OpenStreetMap way id |
+| `highway` | string | The `highway` tag: `motorway`, `primary`, `residential`, … |
+| `maxspeed` | string | The `maxspeed` tag as written, e.g. `35 mph`, `none`, `signals` |
+| `maxspeed_kmh` | number | `maxspeed` in km/h. `35 mph` is converted (56.3). Left out for values that aren't a speed, such as `none` or `signals` |
+| `maxspeed_forward_kmh` | number | `maxspeed:forward` in km/h |
+| `maxspeed_backward_kmh` | number | `maxspeed:backward` in km/h |
+| `oneway` | number | `1` if traffic only goes the way the line is drawn, `-1` if only against it, left out if both ways. Roundabouts and motorways count as one-way unless tagged `oneway=no` |
+
+Speeds in km/h are always numbers: whole numbers when exact, otherwise rounded to one decimal place.
+
+### Versions
+
+`schema` in `index.json` gives the OpenMapTiles schema version (for example `openmaptiles-3.16`) and
+`extras` the version of the extra layers above (now `1`). Any change to the extra layers' names or
+attributes raises `extras` and is noted here.
+
+## index.json
+
+```json
+{
+  "format": 1,
+  "built": "2026-12-07T06:00:00Z",
+  "attribution": "© OpenMapTiles © OpenStreetMap contributors",
+  "states": [
+    {
+      "id": "washington",
+      "name": "Washington",
+      "iso": "US-WA",
+      "osm_date": "2026-12-06T20:21:02Z",
+      "bounds": [-124.85, 45.54, -116.91, 49.0],
+      "parts": {
+        "map": {
+          "file": "washington.pmtiles",
+          "bytes": 201326592,
+          "sha256": "…",
+          "schema": "openmaptiles-3.16",
+          "extras": 1,
+          "minzoom": 0,
+          "maxzoom": 14
+        }
+      }
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `format` | Changes only for a breaking change to this file. |
+| `built` | When the release was built (UTC). |
+| `attribution` | The credit anyone showing the map must show. |
+| `states[].id` | The state's file name stem. Never changes. |
+| `states[].iso` | ISO 3166-2 code. |
+| `states[].osm_date` | Time of the OpenStreetMap data in the file. |
+| `states[].bounds` | `[west, south, east, north]` of the state's outline, in degrees. |
+| `states[].carried_forward` | `true` when this week's build of the state failed its checks and last week's file was kept. Its `osm_date` is then a week older. |
+| `states[].parts` | The downloadable parts of the state. Today there is `map`. |
+| `parts.map.file`, `bytes`, `sha256` | The file in this release, its size and checksum. |
+| `parts.map.schema`, `extras` | Format versions, see above. |
+| `parts.map.minzoom`, `maxzoom` | Zoom range. |
+
+Adding fields or parts is not a breaking change; apps should ignore what they don't know. Later parts
+are planned for offline routing (`routing`) and address search (`places`), so apps that only draw
+maps won't notice them.
+
+## Known limits
+
+- GitHub gives no uptime promise for release files.
+- Web pages may not be able to stream a file straight from GitHub in the browser, because release
+  downloads may not allow cross-site requests. Native apps and servers are unaffected.
+- If use grows heavy, the files may also be mirrored elsewhere later. The addresses in `index.json`
+  stay the contract.
+
+## How it's built
+
+A [GitHub Actions workflow](.github/workflows/weekly.yml) runs every Sunday at 06:00 UTC, one job per
+state:
+
+1. **Download** each state's extract from [Geofabrik](https://download.geofabrik.de/north-america/us.html)
+   with its neighbours' extracts and its `.poly` outline, checked against Geofabrik's `.md5`.
+   Downloads are cached for the week, so each file is fetched at most once a week.
+2. **Merge** the state with its neighbours (`osmium merge`).
+3. **Build** with a pinned, checksum-checked [Planetiler](https://github.com/onthegomap/planetiler)
+   release, using the [profile](profile/) in this repository: the OpenMapTiles profile plus the extra
+   layers. Output is limited to tiles that touch the state's outline. Planetiler's other inputs
+   (water polygons, Natural Earth, lake centerlines) are cached for a month.
+4. **Check** that the file opens, every tile decodes, every layer is present, a city centre in the
+   state has roads, buildings and a `road_feature`, and the size is within 30% of last week's.
+   A state that fails is not published; last week's file is carried forward instead.
+5. **Publish** one release for the week with `index.json`, `states.geojson`, `SHA256SUMS` and the state
+   files, and delete releases older than the last 4.
+
+The states that are built are listed one per line in [`states/build.txt`](states/build.txt). Every
+state's neighbours and check point are in [`states/catalog.json`](states/catalog.json).
+
+### Large states
+
+A standard runner has 4 CPUs, 16 GB of memory, about 14 GB of free disk (about 40 GB after the
+workflow clears unused tools) and 6 hours per job. Before adding a large state, such as California or
+Texas, check that a dry run (run the workflow by hand with *Publish* unticked) fits, and if it
+doesn't, set `"runner"` for that state in `catalog.json` to a larger runner.
+
+### Building locally
+
+You need Java 21 and osmium-tool.
+
+```sh
+scripts/fetch-planetiler.sh                # pinned Planetiler jar into build/
+mvn -f profile/pom.xml package             # builds the profile and runs its tests
+```
+
+## Legal
+
+**Trademarks.** OpenStreetMap is a trademark of the OpenStreetMap Foundation. This project uses
+OpenStreetMap data but is not endorsed by or affiliated with the OpenStreetMap Foundation.
+OpenMapTiles is a trademark of MapTiler AG, and GitHub is a trademark of GitHub, Inc. Neither is
+affiliated with this project. Names are used only to say where the data and formats come from.
+
+**No warranty.** The map files, `index.json`, `states.geojson` and the code are provided "as is",
+without warranty of any kind, express or implied. That includes accuracy, completeness, availability
+and fitness for a purpose. OpenStreetMap data is made by volunteers and can be wrong, missing or out
+of date. That applies to speed limits, one-way streets, signs, crossings and parking too. **Don't rely
+on these maps for navigation safety or emergencies.** Obey road signs and local laws. In no event
+will the maintainer be liable for any claim, damages or other liability arising from their use.
+
+**Share-alike.** The data is under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). You may use
+the files freely, including commercially. If you publicly use a map made from them, show the credit
+above. If you publicly share a changed or extended version of the *database* (rather than a map
+image or app built on it), that version must also be under the ODbL. See the
+[OSMF licence FAQ](https://osmfoundation.org/wiki/Licence/Licence_and_Legal_FAQ) for details.
+
+**Privacy.** The release files are served by GitHub. This project collects no data about who
+downloads them. GitHub's own [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)
+applies to downloads.
+
+## Contributions
+
+This project is published for everyone to use but is maintained by one person, and it doesn't take
+contributions: issues, pull requests and discussions are turned off.
+
+## Licence
+
+The code in this repository is under the [MIT licence](LICENSE). The map data is under the
+[ODbL](DATA-LICENSE.md).

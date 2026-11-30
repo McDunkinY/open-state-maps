@@ -1,0 +1,5 @@
+# States built every week, one id per line (ids are listed in catalog.json).
+# Adding a state is adding its line here. Check the "Large states" section of the README first.
+washington
+idaho
+oregon

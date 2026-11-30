@@ -1,0 +1,260 @@
+name: Weekly build
+
+on:
+  schedule:
+    - cron: "0 6 * * 0" # Sunday 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release (untick for a dry run that only builds and checks)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-build
+  cancel-in-progress: false
+
+env:
+  # Publishing happens on the default branch only, never from a dry run.
+  PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish) }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      states: ${{ steps.plan.outputs.states }}
+      extracts: ${{ steps.plan.outputs.extracts }}
+      ids: ${{ steps.plan.outputs.ids }}
+      tag: ${{ steps.date.outputs.tag }}
+      built: ${{ steps.date.outputs.built }}
+      week: ${{ steps.date.outputs.week }}
+      month: ${{ steps.date.outputs.month }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: date
+        run: |
+          echo "tag=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          echo "built=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+          echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - id: plan
+        run: python3 scripts/plan.py
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: profile/pom.xml
+      - name: Fetch pinned Planetiler
+        run: scripts/fetch-planetiler.sh
+      - name: Build and test the profile
+        run: mvn -B -f profile/pom.xml package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tools
+          path: |
+            build/planetiler.jar
+            profile/target/weekly-atlas-profile.jar
+          retention-days: 1
+      # Water polygons, Natural Earth and lake centerlines: downloaded at most once a month.
+      - id: sources-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/sources
+          key: planetiler-sources-${{ steps.date.outputs.month }}
+      - if: steps.sources-cache.outputs.cache-hit != 'true'
+        run: scripts/download-sources.sh data/sources
+      - if: steps.sources-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/sources
+          key: planetiler-sources-${{ steps.date.outputs.month }}
+
+  # One job per Geofabrik extract (each state and each neighbour, once), cached for the week.
+  download:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3 # be gentle with Geofabrik
+      matrix:
+        id: ${{ fromJSON(needs.prepare.outputs.extracts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/extracts/${{ matrix.id }}
+          key: geofabrik-${{ matrix.id }}-${{ needs.prepare.outputs.week }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: scripts/download-extract.sh "${{ matrix.id }}" data/extracts
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/extracts/${{ matrix.id }}
+          key: geofabrik-${{ matrix.id }}-${{ needs.prepare.outputs.week }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extract-${{ matrix.id }}
+          path: data/extracts/${{ matrix.id }}
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: poly-${{ matrix.id }}
+          path: data/extracts/${{ matrix.id }}/${{ matrix.id }}.poly
+          retention-days: 1
+
+  build:
+    needs: [prepare, download]
+    # Run even if some downloads failed: states whose inputs are all there still build.
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ${{ matrix.state.runner }}
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        state: ${{ fromJSON(needs.prepare.outputs.states) }}
+    name: build (${{ matrix.state.id }})
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install osmium
+        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tools
+          path: .
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/sources
+          key: planetiler-sources-${{ needs.prepare.outputs.month }}
+          fail-on-cache-miss: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ matrix.state.extracts_pattern }}
+          path: data/extracts-dl
+          merge-multiple: true
+      - name: Arrange extracts
+        run: |
+          # Files are named <id>.osm.pbf, <id>.poly, <id>.osm.pbf.md5; put each state's in data/extracts/<id>/
+          for f in data/extracts-dl/*; do
+            name="${f##*/}"; id="${name%%.*}"
+            mkdir -p "data/extracts/$id" && mv "$f" "data/extracts/$id/"
+          done
+          for id in ${{ matrix.state.id }} ${{ matrix.state.neighbours }}; do
+            test -s "data/extracts/$id/$id.osm.pbf" || { echo "::error::extract for $id is missing"; exit 1; }
+          done
+          du -sh data/extracts/*
+          df -h /
+      - name: Build and check
+        run: scripts/build-state.sh "${{ matrix.state.id }}" "${{ matrix.state.neighbours }}" "${{ matrix.state.check_point }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: state-${{ matrix.state.id }}
+          path: dist/
+          retention-days: 3
+          compression-level: 0
+
+  publish:
+    needs: [prepare, download, build]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # create releases and delete old ones; nothing else
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tools
+          path: .
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: state-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: poly-*
+          path: data/polys
+          merge-multiple: true
+      - name: Assemble release
+        env:
+          IDS: ${{ needs.prepare.outputs.ids }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          BUILT: ${{ needs.prepare.outputs.built }}
+        run: |
+          mkdir -p dist release
+          have=""
+          for id in $IDS; do [ -s "data/polys/$id.poly" ] && have="$have,$id"; done
+          java -cp build/planetiler.jar:profile/target/weekly-atlas-profile.jar \
+            io.github.mcdunkiny.weeklyatlas.Main outlines \
+            --catalog=states/catalog.json --ids="${have#,}" --poly_dir=data/polys --output=release/states.geojson
+          python3 scripts/assemble-release.py --tag "$TAG" --built "$BUILT" --ids "$IDS"
+          ls -la release
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish release
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Re-run on the same day: replace the files in place.
+            gh release upload "$TAG" release/* --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --notes-file release-notes.md --latest --repo "$GITHUB_REPOSITORY"
+          else
+            # gh uploads the files to a draft and only then publishes it, so "latest" never points
+            # at a release without its files.
+            gh release create "$TAG" release/* --title "$TAG" --notes-file release-notes.md \
+              --latest --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+          fi
+      - name: Keep the last 4 weekly releases
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --exclude-drafts --json tagName \
+            --jq '.[].tagName' | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' | sort -r | tail -n +5 |
+          while read -r old; do
+            echo "deleting release $old"
+            gh release delete "$old" --cleanup-tag --yes --repo "$GITHUB_REPOSITORY"
+          done
+      - name: Dry run
+        if: env.PUBLISH != 'true'
+        run: echo "::notice::Dry run, nothing was published. The release would have held:" && ls -la release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.PUBLISH != 'true'
+        with:
+          name: dry-run-release
+          path: |
+            release/index.json
+            release/states.geojson
+            release/SHA256SUMS
+            release-notes.md
+          retention-days: 7

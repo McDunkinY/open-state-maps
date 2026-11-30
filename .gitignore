@@ -4,3 +4,4 @@ dist/
 release/
 release-notes.md
 profile/target/
+__pycache__/
