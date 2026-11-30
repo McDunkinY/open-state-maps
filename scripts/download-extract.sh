@@ -9,8 +9,9 @@ base="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["geofabr
 mkdir -p "$dir"
 ua="weekly-atlas weekly build (+https://github.com/${GITHUB_REPOSITORY:-McDunkinY/weekly-atlas})"
 
+# Geofabrik sometimes refuses connections for a few minutes; keep trying for up to ~15 minutes.
 get() {
-  curl --fail --location --retry 6 --retry-delay 30 --retry-all-errors --connect-timeout 60 --silent --show-error -A "$ua" -o "$2" "$1"
+  curl --fail --location --retry 10 --retry-delay 60 --retry-all-errors --connect-timeout 60 --silent --show-error -A "$ua" -o "$2" "$1"
 }
 
 if [ -s "$dir/$id.osm.pbf" ] && [ -s "$dir/$id.poly" ]; then
