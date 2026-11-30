@@ -18,12 +18,12 @@ work on it unchanged.
 | State | File | Size | OpenStreetMap data from |
 | --- | --- | --- | --- |
 <!-- states-table -->
-| Washington | `washington.pmtiles` | first build pending | |
-| Idaho | `idaho.pmtiles` | first build pending | |
-| Oregon | `oregon.pmtiles` | first build pending | |
+| Washington | `washington.pmtiles` | 315 MB (330,300,734 bytes) | 2026-11-29 21:21 UTC |
+| Idaho | `idaho.pmtiles` | 134 MB (140,025,462 bytes) | 2026-11-29 21:21 UTC |
+| Oregon | `oregon.pmtiles` | coming in the next build | |
 <!-- /states-table -->
 
-This table shows the first build. Each week's sizes and dates are in that week's
+This table shows the first build (release `2026-11-30`). Each week's sizes and dates are in that week's
 [release notes](https://github.com/McDunkinY/weekly-atlas/releases/latest) and in
 [`index.json`](https://github.com/McDunkinY/weekly-atlas/releases/latest/download/index.json).
 
@@ -69,14 +69,15 @@ curl -LO https://github.com/McDunkinY/weekly-atlas/releases/latest/download/wash
 ```
 
 **Stream it.** PMTiles readers fetch only the tiles they need with HTTP Range requests. GitHub
-answers a release download with a redirect to its file storage, which takes Range requests. Follow
-the redirect once and reuse the address it gives for a few minutes; it expires, so fetch the
+answers a release download with redirects to its file storage, which takes Range requests. Follow
+the redirects once and reuse the address it gives for a few minutes; it expires, so fetch the
 redirect again when it does.
 
 ```sh
-url=$(curl -sI https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington.pmtiles \
-  | awk 'tolower($1)=="location:" {print $2}' | tr -d '\r')
-curl -s -r 0-126 "$url" | xxd | head   # the 127-byte PMTiles header
+# Follow the redirects once and keep the final address (it expires after a while).
+url=$(curl -sL -r 0-0 -o /dev/null -w '%{url_effective}' \
+  https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington.pmtiles)
+curl -s -r 0-126 "$url" | head -c 7   # "PMTiles", from the 127-byte header
 ```
 
 **Draw it.** Any PMTiles-aware client works, for example MapLibre with the
