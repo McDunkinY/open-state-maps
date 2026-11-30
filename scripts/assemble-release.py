@@ -176,6 +176,10 @@ def main():
         "[Natural Earth](https://www.naturalearthdata.com/) (public domain) and "
         "[OSM water polygons](https://osmdata.openstreetmap.de/data/water-polygons.html). "
         "See the [README](https://github.com/" + args.repo + "#credits) for full credits.",
+        "",
+        "_OpenStreetMap is a trademark of the OpenStreetMap Foundation. This project is not endorsed by "
+        "or affiliated with the OpenStreetMap Foundation. Provided as is, with no warranty; don't rely "
+        "on it for navigation safety._",
     ]
     if missing:
         notes += ["", "Not in this release (failed, nothing to carry forward): " + ", ".join(missing)]

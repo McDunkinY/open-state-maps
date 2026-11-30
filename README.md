@@ -8,8 +8,10 @@ one [PMTiles](https://github.com/protomaps/PMTiles) file of vector tiles in the
 [OpenMapTiles](https://openmaptiles.org/schema/) schema, so MapLibre and stock OpenMapTiles styles
 work on it unchanged.
 
-Open State Maps is an independent project. It is not run or endorsed by the OpenStreetMap
-Foundation, OpenMapTiles, MapTiler or GitHub.
+> **Independent project.** OpenStreetMap is a trademark of the OpenStreetMap Foundation. This project
+> is not endorsed by or affiliated with the OpenStreetMap Foundation, nor with OpenMapTiles, MapTiler,
+> Geofabrik or GitHub. The maps come with **no warranty** and must not be relied on for safety:
+> see [Legal](#legal).
 
 ## States
 
@@ -296,6 +298,30 @@ You need Java 21 and osmium-tool.
 scripts/fetch-planetiler.sh                # pinned Planetiler jar into build/
 mvn -f profile/pom.xml package             # builds the profile and runs its tests
 ```
+
+## Legal
+
+**Trademarks.** OpenStreetMap is a trademark of the OpenStreetMap Foundation. This project uses
+OpenStreetMap data but is not endorsed by or affiliated with the OpenStreetMap Foundation.
+OpenMapTiles is a trademark of MapTiler AG, and GitHub is a trademark of GitHub, Inc. Neither is
+affiliated with this project. Names are used only to say where the data and formats come from.
+
+**No warranty.** The map files, `index.json`, `states.geojson` and the code are provided "as is",
+without warranty of any kind, express or implied. That includes accuracy, completeness, availability
+and fitness for a purpose. OpenStreetMap data is made by volunteers and can be wrong, missing or out
+of date. That applies to speed limits, one-way streets, signs, crossings and parking too. **Don't rely
+on these maps for navigation safety or emergencies.** Obey road signs and local laws. In no event
+will the maintainer be liable for any claim, damages or other liability arising from their use.
+
+**Share-alike.** The data is under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). You may use
+the files freely, including commercially. If you publicly use a map made from them, show the credit
+above. If you publicly share a changed or extended version of the *database* (rather than a map
+image or app built on it), that version must also be under the ODbL. See the
+[OSMF licence FAQ](https://osmfoundation.org/wiki/Licence/Licence_and_Legal_FAQ) for details.
+
+**Privacy.** The release files are served by GitHub. This project collects no data about who
+downloads them. GitHub's own [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)
+applies to downloads.
 
 ## Contributions
 
