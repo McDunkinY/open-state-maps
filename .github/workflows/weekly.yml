@@ -1,8 +1,6 @@
 name: Weekly build
 
 on:
-  push: # TEMPORARY: dry runs while the first milestone is set up; removed before merge
-    branches: ["claude/**"]
   schedule:
     - cron: "0 6 * * 0" # Sunday 06:00 UTC
   workflow_dispatch:
