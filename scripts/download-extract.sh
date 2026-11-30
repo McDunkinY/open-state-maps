@@ -10,7 +10,7 @@ mkdir -p "$dir"
 ua="open-state-maps weekly build (+https://github.com/${GITHUB_REPOSITORY:-McDunkinY/open-state-maps})"
 
 get() {
-  curl --fail --location --retry 4 --retry-delay 30 --silent --show-error -A "$ua" -o "$2" "$1"
+  curl --fail --location --retry 6 --retry-delay 30 --retry-all-errors --connect-timeout 60 --silent --show-error -A "$ua" -o "$2" "$1"
 }
 
 if [ -s "$dir/$id.osm.pbf" ] && [ -s "$dir/$id.poly" ]; then

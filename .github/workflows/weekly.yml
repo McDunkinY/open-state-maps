@@ -85,6 +85,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 3 # be gentle with Geofabrik
       matrix:
         id: ${{ fromJSON(needs.prepare.outputs.extracts) }}
     steps:

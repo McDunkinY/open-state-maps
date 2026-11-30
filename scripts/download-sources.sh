@@ -12,7 +12,7 @@ fetch() {
     return
   fi
   echo "downloading $name"
-  curl --fail --location --retry 4 --retry-delay 10 --silent --show-error -o "$dir/$name.part" "$url"
+  curl --fail --location --retry 6 --retry-delay 30 --retry-all-errors --connect-timeout 60 --silent --show-error -o "$dir/$name.part" "$url"
   mv "$dir/$name.part" "$dir/$name"
 }
 
