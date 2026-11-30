@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="open-state-maps test">
+  <bounds minlat="47.598" minlon="-122.39" maxlat="47.617999999999995" maxlon="-122.32499999999999"/>
+  <node id="1" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6080000" lon="-122.3350000"/>
+  <node id="2" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6080000" lon="-122.3330000"/>
+  <node id="3" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6080000" lon="-122.3310000"/>
+  <node id="4" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6100000" lon="-122.3350000"/>
+  <node id="5" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6100000" lon="-122.3330000"/>
+  <node id="6" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6100000" lon="-122.3310000"/>
+  <node id="7" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6080000" lon="-122.3340000">
+    <tag k="highway" v="traffic_signals"/>
+    <tag k="traffic_signals:direction" v="forward"/>
+  </node>
+  <node id="8" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6090000" lon="-122.3330000">
+    <tag k="highway" v="stop"/>
+    <tag k="stop" v="all"/>
+    <tag k="direction" v="both"/>
+  </node>
+  <node id="9" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6100000" lon="-122.3320000">
+    <tag k="highway" v="give_way"/>
+    <tag k="direction" v="backward"/>
+  </node>
+  <node id="10" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6090000" lon="-122.3310000">
+    <tag k="railway" v="level_crossing"/>
+  </node>
+  <node id="11" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6100000" lon="-122.3345000">
+    <tag k="railway" v="crossing"/>
+  </node>
+  <node id="12" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6110000" lon="-122.3320000">
+    <tag k="amenity" v="parking_entrance"/>
+    <tag k="parking" v="underground"/>
+    <tag k="access" v="private"/>
+    <tag k="level" v="-1"/>
+  </node>
+  <node id="13" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6095000" lon="-122.3310000">
+    <tag k="highway" v="stop"/>
+    <tag k="railway" v="level_crossing"/>
+  </node>
+  <node id="14" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6085000" lon="-122.3345000"/>
+  <node id="15" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6085000" lon="-122.3335000"/>
+  <node id="16" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6095000" lon="-122.3335000"/>
+  <node id="17" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6095000" lon="-122.3345000"/>
+  <node id="18" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6105000" lon="-122.3325000"/>
+  <node id="19" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6105000" lon="-122.3315000"/>
+  <node id="20" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6115000" lon="-122.3315000"/>
+  <node id="21" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6115000" lon="-122.3325000"/>
+  <node id="22" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6085000" lon="-122.3325000"/>
+  <node id="23" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6085000" lon="-122.3315000"/>
+  <node id="24" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6095000" lon="-122.3315000"/>
+  <node id="25" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6095000" lon="-122.3325000"/>
+  <node id="900" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6080000" lon="-122.3850000"/>
+  <node id="901" version="1" timestamp="2026-11-29T00:00:00Z" lat="47.6090000" lon="-122.3850000"/>
+  <way id="1001" version="1" timestamp="2026-11-29T00:00:00Z">
+    <nd ref="1"/>
+    <nd ref="7"/>
+    <nd ref="2"/>
+    <nd ref="3"/>
+    <tag k="highway" v="primary"/>
+    <tag k="name" v="First Avenue"/>
+    <tag k="maxspeed" v="35 mph"/>
+    <tag k="oneway" v="yes"/>
+  </way>
+  <way id="1002" version="1" timestamp="2026-11-29T00:00:00Z">
+    <nd ref="4"/>
+    <nd ref="11"/>
+    <nd ref="5"/>
+    <nd ref="9"/>
+    <nd ref="6"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Second Avenue"/>
+    <tag k="maxspeed" v="40"/>
+  </way>
+  <way id="1003" version="1" timestamp="2026-11-29T00:00:00Z">
+    <nd ref="2"/>
+    <nd ref="8"/>
+    <nd ref="5"/>
+    <tag k="highway" v="motorway"/>
+    <tag k="maxspeed:forward" v="60 mph"/>
+    <tag k="maxspeed:backward" v="50"/>
+  </way>
+  <way id="1004" version="1" timestamp="2026-11-29T00:00:00Z">
+    <nd ref="3"/>
+    <nd ref="10"/>
+    <nd ref="13"/>
+    <nd ref="6"/>
+    <tag k="highway" v="service"/>
+    <tag k="maxspeed" v="signals"/>
+  </way>
+  <way id="1005" version="1" timestamp="2026-11-29T00:00:00Z">
+    <nd ref="1"/>
+    <nd ref="4"/>
+    <tag k="highway" v="tertiary"/>
+    <tag k="name" v="No Limit Street"/>
+  </way>
+  <way id="1006" version="1" timestamp="2026-11-29T00:00:00Z">
+    <nd ref="14"/>
+    <nd ref="15"/>
+    <nd ref="16"/>
+    <nd ref="17"/>
+    <nd ref="14"/>
+    <tag k="amenity" v="parking"/>
+    <tag k="parking" v="surface"/>
+    <tag k="name" v="Lot A"/>
+    <tag k="fee" v="yes"/>
+    <tag k="capacity" v="50"/>
+    <tag k="access" v="customers"/>
+  </way>
+  <way id="1007" version="1" timestamp="2026-11-29T00:00:00Z">
+    <nd ref="18"/>
+    <nd ref="19"/>
+    <nd ref="20"/>
+    <nd ref="21"/>
+    <nd ref="18"/>
+  </way>
+  <way id="1008" version="1" timestamp="2026-11-29T00:00:00Z">
+    <nd ref="22"/>
+    <nd ref="23"/>
+    <nd ref="24"/>
+    <nd ref="25"/>
+    <nd ref="22"/>
+    <tag k="building" v="yes"/>
+    <tag k="height" v="30"/>
+  </way>
+  <way id="1009" version="1" timestamp="2026-11-29T00:00:00Z">
+    <nd ref="900"/>
+    <nd ref="901"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Far West Street"/>
+    <tag k="maxspeed" v="25 mph"/>
+  </way>
+  <relation id="2001" version="1" timestamp="2026-11-29T00:00:00Z">
+    <member type="way" ref="1007" role="outer"/>
+    <tag k="type" v="multipolygon"/>
+    <tag k="amenity" v="parking"/>
+    <tag k="parking" v="multi-storey"/>
+    <tag k="name" v="Garage B"/>
+    <tag k="parking:levels" v="4"/>
+    <tag k="building" v="parking"/>
+  </relation>
+</osm>
