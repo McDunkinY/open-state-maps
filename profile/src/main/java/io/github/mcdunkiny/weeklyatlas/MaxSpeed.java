@@ -1,4 +1,4 @@
-package io.github.mcdunkiny.openstatemaps;
+package io.github.mcdunkiny.weeklyatlas;
 
 import java.util.Locale;
 import java.util.regex.Matcher;

@@ -1,4 +1,4 @@
-package io.github.mcdunkiny.openstatemaps;
+package io.github.mcdunkiny.weeklyatlas;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

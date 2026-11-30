@@ -1,4 +1,4 @@
-package io.github.mcdunkiny.openstatemaps;
+package io.github.mcdunkiny.weeklyatlas;
 
 import com.onthegomap.planetiler.Planetiler;
 import org.openmaptiles.OpenMapTilesProfile;
@@ -12,7 +12,7 @@ public class StateProfile extends OpenMapTilesProfile {
   public StateProfile(Planetiler planetiler) {
     super(planetiler);
     var args = planetiler.arguments();
-    this.name = args.getString("tileset_name", "name written to the file's metadata", "Open State Maps");
+    this.name = args.getString("tileset_name", "name written to the file's metadata", "Weekly Atlas");
     this.description = args.getString("tileset_description", "description written to the file's metadata",
       "OpenMapTiles schema plus parking_area, parking_entrance, road_feature and speed_limit layers");
     registerSourceHandler(OSM_SOURCE, new ExtraLayers());

@@ -7,7 +7,7 @@ id="$1"
 dir="${2:-data/extracts}/$id"
 base="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["geofabrik_base"])' "$(dirname "$0")/../states/catalog.json")"
 mkdir -p "$dir"
-ua="open-state-maps weekly build (+https://github.com/${GITHUB_REPOSITORY:-McDunkinY/open-state-maps})"
+ua="weekly-atlas weekly build (+https://github.com/${GITHUB_REPOSITORY:-McDunkinY/weekly-atlas})"
 
 get() {
   curl --fail --location --retry 6 --retry-delay 30 --retry-all-errors --connect-timeout 60 --silent --show-error -A "$ua" -o "$2" "$1"

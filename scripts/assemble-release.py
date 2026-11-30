@@ -32,7 +32,7 @@ def sha256(path):
 
 
 def fetch(url, dest=None):
-    req = urllib.request.Request(url, headers={"User-Agent": "open-state-maps release"})
+    req = urllib.request.Request(url, headers={"User-Agent": "weekly-atlas release"})
     with urllib.request.urlopen(req, timeout=600) as resp:
         if dest is None:
             return resp.read()
@@ -59,7 +59,7 @@ def main():
     p.add_argument("--tag", required=True)
     p.add_argument("--built", required=True)
     p.add_argument("--ids", required=True)
-    p.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "McDunkinY/open-state-maps"))
+    p.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "McDunkinY/weekly-atlas"))
     p.add_argument("--dist", default="dist")
     p.add_argument("--out", default="release")
     args = p.parse_args()

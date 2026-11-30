@@ -1,4 +1,4 @@
-# Open State Maps
+# Weekly Atlas
 
 Free, ready-to-use offline map files for US states, rebuilt every week from
 [OpenStreetMap](https://www.openstreetmap.org/) and hosted on GitHub Releases.
@@ -24,8 +24,8 @@ work on it unchanged.
 <!-- /states-table -->
 
 This table shows the first build. Each week's sizes and dates are in that week's
-[release notes](https://github.com/McDunkinY/open-state-maps/releases/latest) and in
-[`index.json`](https://github.com/McDunkinY/open-state-maps/releases/latest/download/index.json).
+[release notes](https://github.com/McDunkinY/weekly-atlas/releases/latest) and in
+[`index.json`](https://github.com/McDunkinY/weekly-atlas/releases/latest/download/index.json).
 
 More states are coming, up to all 50 states, the District of Columbia and Puerto Rico.
 
@@ -43,14 +43,14 @@ Every week's release holds:
 Stable addresses that always point at the newest release:
 
 ```
-https://github.com/McDunkinY/open-state-maps/releases/latest/download/index.json
-https://github.com/McDunkinY/open-state-maps/releases/latest/download/washington.pmtiles
+https://github.com/McDunkinY/weekly-atlas/releases/latest/download/index.json
+https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington.pmtiles
 ```
 
 A fixed week, which never changes while that release is kept:
 
 ```
-https://github.com/McDunkinY/open-state-maps/releases/download/2026-12-07/washington.pmtiles
+https://github.com/McDunkinY/weekly-atlas/releases/download/2026-12-07/washington.pmtiles
 ```
 
 State file names are the lower-case, hyphenated state name, as Geofabrik names them: `washington`,
@@ -65,7 +65,7 @@ UTC, and the last 4 are kept.
 `index.json` (or `SHA256SUMS`).
 
 ```sh
-curl -LO https://github.com/McDunkinY/open-state-maps/releases/latest/download/washington.pmtiles
+curl -LO https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington.pmtiles
 ```
 
 **Stream it.** PMTiles readers fetch only the tiles they need with HTTP Range requests. GitHub
@@ -74,7 +74,7 @@ the redirect once and reuse the address it gives for a few minutes; it expires, 
 redirect again when it does.
 
 ```sh
-url=$(curl -sI https://github.com/McDunkinY/open-state-maps/releases/latest/download/washington.pmtiles \
+url=$(curl -sI https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington.pmtiles \
   | awk 'tolower($1)=="location:" {print $2}' | tr -d '\r')
 curl -s -r 0-126 "$url" | xxd | head   # the 127-byte PMTiles header
 ```
@@ -102,7 +102,7 @@ file's metadata. See [DATA-LICENSE.md](DATA-LICENSE.md) for the data licence.
 
 ### Credits
 
-Open State Maps is built from other people's open work:
+Weekly Atlas is built from other people's open work:
 
 | What | Used for | Licence |
 | --- | --- | --- |

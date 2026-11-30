@@ -1,4 +1,4 @@
-package io.github.mcdunkiny.openstatemaps;
+package io.github.mcdunkiny.weeklyatlas;
 
 import com.onthegomap.planetiler.FeatureCollector;
 import com.onthegomap.planetiler.ForwardingProfile;

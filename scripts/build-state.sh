@@ -4,19 +4,19 @@
 # Expects:
 #   data/extracts/<id>/<id>.osm.pbf and .poly for the state and each neighbour
 #   data/sources/ with the water polygon, Natural Earth and lake files
-#   build/planetiler.jar and profile/target/open-state-maps-profile.jar
+#   build/planetiler.jar and profile/target/weekly-atlas-profile.jar
 # Writes dist/<id>.pmtiles, dist/<id>.result.json and dist/<id>.verify.json, and exits non-zero if a check fails.
 set -euo pipefail
 id="$1"
 neighbours="$2"
 check_point="$3"
-repo="${GITHUB_REPOSITORY:-McDunkinY/open-state-maps}"
+repo="${GITHUB_REPOSITORY:-McDunkinY/weekly-atlas}"
 
 extracts=data/extracts
 out="dist"
 work="data/work/$id"
 mkdir -p "$out" "$work"
-cp_="build/planetiler.jar:profile/target/open-state-maps-profile.jar"
+cp_="build/planetiler.jar:profile/target/weekly-atlas-profile.jar"
 
 inputs=("$extracts/$id/$id.osm.pbf")
 for n in $neighbours; do
@@ -37,13 +37,13 @@ mem_kb="$(awk '/MemTotal/ {print $2}' /proc/meminfo)"
 heap_mb=$(( mem_kb * 70 / 100 / 1024 ))
 
 echo "::group::planetiler"
-java "-Xmx${heap_mb}m" -cp "$cp_" io.github.mcdunkiny.openstatemaps.Main build \
+java "-Xmx${heap_mb}m" -cp "$cp_" io.github.mcdunkiny.weeklyatlas.Main build \
   --osm_path="$work/merged.osm.pbf" \
   --polygon="$extracts/$id/$id.poly" \
   --sources=data/sources \
   --output="$out/$id.pmtiles" \
   --tmpdir="$work/tmp" \
-  --tileset_name="Open State Maps: $(python3 -c 'import json,sys; print(next(s["name"] for s in json.load(open("states/catalog.json"))["states"] if s["id"]==sys.argv[1]))' "$id")" \
+  --tileset_name="Weekly Atlas: $(python3 -c 'import json,sys; print(next(s["name"] for s in json.load(open("states/catalog.json"))["states"] if s["id"]==sys.argv[1]))' "$id")" \
   --maxzoom=14 \
   --force
 echo "::endgroup::"
@@ -68,7 +68,7 @@ echo "$id: last week's size $previous_bytes bytes (0 means none)"
 
 echo "::group::checks"
 set +e
-java -cp "$cp_" io.github.mcdunkiny.openstatemaps.Main verify \
+java -cp "$cp_" io.github.mcdunkiny.weeklyatlas.Main verify \
   --file="$out/$id.pmtiles" \
   --check_point="$check_point" \
   --previous_bytes="$previous_bytes" \

@@ -1,4 +1,4 @@
-package io.github.mcdunkiny.openstatemaps;
+package io.github.mcdunkiny.weeklyatlas;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;

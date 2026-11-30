@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>io.github.mcdunkiny</groupId>
-  <artifactId>open-state-maps-profile</artifactId>
+  <artifactId>weekly-atlas-profile</artifactId>
   <version>1.0.0</version>
   <packaging>jar</packaging>
 
@@ -39,7 +39,7 @@
   </dependencies>
 
   <build>
-    <finalName>open-state-maps-profile</finalName>
+    <finalName>weekly-atlas-profile</finalName>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

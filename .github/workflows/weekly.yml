@@ -62,7 +62,7 @@ jobs:
           name: tools
           path: |
             build/planetiler.jar
-            profile/target/open-state-maps-profile.jar
+            profile/target/weekly-atlas-profile.jar
           retention-days: 1
       # Water polygons, Natural Earth and lake centerlines: downloaded at most once a month.
       - id: sources-cache
@@ -214,8 +214,8 @@ jobs:
           mkdir -p dist release
           have=""
           for id in $IDS; do [ -s "data/polys/$id.poly" ] && have="$have,$id"; done
-          java -cp build/planetiler.jar:profile/target/open-state-maps-profile.jar \
-            io.github.mcdunkiny.openstatemaps.Main outlines \
+          java -cp build/planetiler.jar:profile/target/weekly-atlas-profile.jar \
+            io.github.mcdunkiny.weeklyatlas.Main outlines \
             --catalog=states/catalog.json --ids="${have#,}" --poly_dir=data/polys --output=release/states.geojson
           python3 scripts/assemble-release.py --tag "$TAG" --built "$BUILT" --ids "$IDS"
           ls -la release
