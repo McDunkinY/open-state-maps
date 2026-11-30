@@ -170,6 +170,12 @@ def main():
         "**Attribution.** Anyone showing these maps must show: "
         "[© OpenMapTiles](https://openmaptiles.org/) "
         "[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)",
+        "",
+        "Built with [Planetiler](https://github.com/onthegomap/planetiler) from "
+        "[Geofabrik](https://download.geofabrik.de/) extracts, with "
+        "[Natural Earth](https://www.naturalearthdata.com/) (public domain) and "
+        "[OSM water polygons](https://osmdata.openstreetmap.de/data/water-polygons.html). "
+        "See the [README](https://github.com/" + args.repo + "#credits) for full credits.",
     ]
     if missing:
         notes += ["", "Not in this release (failed, nothing to carry forward): " + ", ".join(missing)]

@@ -95,11 +95,27 @@ schema, which asks for credit too.
 
 > [© OpenMapTiles](https://openmaptiles.org/) [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 
-The same text is in every `index.json` (`attribution`) and in every file's metadata. See
-[DATA-LICENSE.md](DATA-LICENSE.md) for the data licence. The build also uses
-[Natural Earth](https://www.naturalearthdata.com/) (public domain) and the
-[OSM water polygons](https://osmdata.openstreetmap.de/data/water-polygons.html) from
-osmdata.openstreetmap.de.
+The same text is in every `index.json` (`attribution`), in every release's notes and in every
+file's metadata. See [DATA-LICENSE.md](DATA-LICENSE.md) for the data licence.
+
+### Credits
+
+Open State Maps is built from other people's open work:
+
+| What | Used for | Licence |
+| --- | --- | --- |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | All map data | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| [OpenMapTiles](https://openmaptiles.org/) schema | Layer and attribute design of the tiles | [CC-BY 4.0](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md) (credit required, as above) |
+| [Geofabrik](https://download.geofabrik.de/) | State extracts and `.poly` outlines | ODbL (OpenStreetMap data) |
+| [OSM water polygons](https://osmdata.openstreetmap.de/data/water-polygons.html), osmdata.openstreetmap.de | Oceans and coastline | ODbL (OpenStreetMap data) |
+| [Natural Earth](https://www.naturalearthdata.com/) | Low-zoom land, lakes and boundaries | Public domain |
+| OpenMapTiles lake centerlines | Lake label placement | Derived from OpenStreetMap data |
+| [Planetiler](https://github.com/onthegomap/planetiler) and its [OpenMapTiles profile](https://github.com/openmaptiles/planetiler-openmaptiles) | Building the tiles | Apache 2.0 and BSD-3-Clause |
+| [Osmium](https://osmcode.org/osmium-tool/) | Merging extracts | GPL 3.0 (run as a tool, not distributed) |
+| [PMTiles](https://github.com/protomaps/PMTiles) by Protomaps | File format | BSD-3-Clause |
+
+Planetiler and Osmium are downloaded at build time and are not part of this repository or its
+releases.
 
 ## File format
 
