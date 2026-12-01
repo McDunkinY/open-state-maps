@@ -18,12 +18,12 @@ work on it unchanged.
 | State | File | Size | OpenStreetMap data from |
 | --- | --- | --- | --- |
 <!-- states-table -->
-| Washington | `washington.pmtiles` | 315 MB (330,300,734 bytes) | 2026-11-29 21:21 UTC |
+| Washington | `washington.pmtiles` | 315 MB (330,298,238 bytes) | 2026-11-29 21:21 UTC |
 | Idaho | `idaho.pmtiles` | 134 MB (140,025,462 bytes) | 2026-11-29 21:21 UTC |
-| Oregon | `oregon.pmtiles` | coming in the next build | |
+| Oregon | `oregon.pmtiles` | 229 MB (239,800,325 bytes) | 2026-11-29 21:21 UTC |
 <!-- /states-table -->
 
-This table shows the first build (release `2026-11-30`). Each week's sizes and dates are in that week's
+This table shows the first complete build (release `2026-12-01`), about 684 MB for all three states. Each week's sizes and dates are in that week's
 [release notes](https://github.com/McDunkinY/weekly-atlas/releases/latest) and in
 [`index.json`](https://github.com/McDunkinY/weekly-atlas/releases/latest/download/index.json).
 
