@@ -31,10 +31,8 @@ This table shows the first complete build (release `2026-12-01`), about 684 MB f
 [release notes](https://github.com/McDunkinY/weekly-atlas/releases/latest) and in
 [`index.json`](https://github.com/McDunkinY/weekly-atlas/releases/latest/download/index.json).
 
-Nevada, Utah, Montana, Wyoming and California join from the next weekly build. Their sizes will be
-added here once that release is out.
-
-More states are coming, up to all 50 states, the District of Columbia and Puerto Rico.
+From the next weekly build, every state is built: all 50 states, the District of Columbia and Puerto
+Rico, 52 files and about 10 GB a week. Their sizes will be added here once that release is out.
 
 ## Download
 
@@ -67,7 +65,7 @@ State file names are the lower-case, hyphenated state name, as Geofabrik names t
 `new-york`, `district-of-columbia`, `puerto-rico`. A name never changes once published.
 
 Releases are tagged with their build date (`2026-12-07`). A new one is built every Sunday at 06:00
-UTC, and the last 4 are kept.
+UTC, and the last 2 are kept (with every state, a release is about 10 GB).
 
 ## Using a file
 
@@ -177,7 +175,7 @@ Weekly Atlas is built from other people's open work:
 | --- | --- | --- |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | All map data | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | [OpenMapTiles](https://openmaptiles.org/) schema | Layer and attribute design of the tiles | [CC-BY 4.0](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md) (credit required, as above) |
-| [Geofabrik](https://download.geofabrik.de/) | Each state's first extract and its `.poly` outline | ODbL (OpenStreetMap data) |
+| [Geofabrik](https://download.geofabrik.de/) | Each state's first extract (cut from its US extract) and its `.poly` outline | ODbL (OpenStreetMap data) |
 | [OpenStreetMap replication feed](https://planet.openstreetmap.org/replication/) | Weekly updates to the extracts | ODbL (OpenStreetMap data) |
 | [OSM water polygons](https://osmdata.openstreetmap.de/data/water-polygons.html), osmdata.openstreetmap.de | Oceans and coastline | ODbL (OpenStreetMap data) |
 | [Natural Earth](https://www.naturalearthdata.com/) | Low-zoom land, lakes and boundaries | Public domain |
@@ -377,7 +375,9 @@ state:
    [replication feed](https://planet.openstreetmap.org/replication/day/), downloaded once for all
    states, and cut back to the state's outline with [Osmium](https://osmcode.org/osmium-tool/). A
    state's extract and `.poly` outline come from [Geofabrik](https://download.geofabrik.de/north-america/us.html)
-   only once, when the state is added. `osm-data` holds the build's inputs, not maps.
+   only once, when the state is added. When several states are added at once, Geofabrik's whole-US
+   extract is downloaded once and each state is cut from it with its outline, since Geofabrik turns
+   away GitHub's runners after a few separate downloads. `osm-data` holds the build's inputs, not maps.
 2. **Merge** the state with its neighbours (`osmium merge`).
 3. **Build** with a pinned, checksum-checked [Planetiler](https://github.com/onthegomap/planetiler)
    release, using the [profile](profile/) in this repository: the OpenMapTiles profile plus the extra
@@ -396,7 +396,7 @@ state:
    `valhalla_build_timezones` made once per Valhalla version. Compress each tile directory as a
    `.tar.gz` and check it as described in [Routing packs](#routing-packs).
 6. **Publish** one release for the week with `index.json`, `states.geojson`, `SHA256SUMS`, the state
-   files and the routing packs, and delete releases older than the last 4.
+   files and the routing packs, and delete releases older than the last 2.
 
 The states that are built are listed one per line in [`states/build.txt`](states/build.txt). Every
 state's neighbours and check point are in [`states/catalog.json`](states/catalog.json).
