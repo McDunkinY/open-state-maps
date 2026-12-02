@@ -44,8 +44,9 @@ Every week's release holds:
 | --- | --- |
 | `index.json` | Every state in the release: file names, sizes, checksums, data date, bounds. Apps read this first. |
 | `<state>.pmtiles` | The whole state as vector tiles, zoom 0 to 14. |
-| `<state>-valhalla.tar` | The state's Valhalla routing tiles, for the states in [`states/routing.txt`](states/routing.txt). See [Routing packs](#routing-packs). |
-| `<state>-valhalla.json` | The routing pack's manifest: Valhalla version, build date, data date, tile count. |
+| `<state>-valhalla.tar.gz` | The state's Valhalla routing tiles, full (driving, walking, cycling). See [Routing packs](#routing-packs). |
+| `<state>-valhalla-drive.tar.gz` | The same, driving only, and smaller. |
+| `<state>-valhalla.json` | The state's routing manifest: both packs, with Valhalla version, dates and sizes. |
 | `states.geojson` | A simplified outline of each state, to tell which state a point is in. |
 | `SHA256SUMS` | Checksums of every file, for downloading by hand. |
 
@@ -102,12 +103,19 @@ on where it stopped (`curl -C -`, or a `Range: bytes=<have>-` header on the redi
 
 ## Routing packs
 
-Each pack is one uncompressed tar of [Valhalla](https://github.com/valhalla/valhalla) routing tiles,
-for routing on the device with no server:
+Each state in [`states/routing.txt`](states/routing.txt) gets two
+[Valhalla](https://github.com/valhalla/valhalla) routing packs, for routing on the device with no
+server:
+
+| File | What it is |
+| --- | --- |
+| `<state>-valhalla.tar.gz` | **Full**: everything Valhalla routes on, for driving, walking and cycling directions. |
+| `<state>-valhalla-drive.tar.gz` | **Driving only**: leaves out ways that only pedestrians or cyclists may use (footways, paths, cycleways, steps, pedestrian streets) and keeps everything a car can use. Smaller. |
+| `<state>-valhalla.json` | The state's manifest: both packs as listed in `index.json`. |
 
 ```
-https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington-valhalla.tar
-https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington-valhalla.json
+https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington-valhalla.tar.gz
+https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington-valhalla-drive.tar.gz
 ```
 
 **Valhalla version.** The packs are built with one fixed Valhalla release, pinned in
@@ -115,51 +123,36 @@ https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington-va
 digest). An app must route with the same Valhalla version: other versions may not read the tiles.
 The version changes only on purpose, in its own change to this repository, and the first release built
 with a new version says so at the top of its notes. A pack is never carried forward across a version
-change. `valhalla` in `index.json` and in the manifest gives the version of each pack.
+change. `valhalla` in `index.json` gives the version of each pack.
 
-**Reading it.** The tar is Valhalla's own tile extract (made by `valhalla_build_extract`, with its
-index), so Valhalla reads it in place, without unpacking: point `mjolnir.tile_extract` in the Valhalla
-config at the downloaded file.
+**Using one.** Each archive is a gzip-compressed tar of a Valhalla tile directory, exactly as
+`valhalla_build_tiles` lays it out (`0/`, `1/`, `2/`, then `*.gph` tiles). Download it (resuming if
+interrupted, see above), check `sha256`, unpack it into an empty folder and point
+`mjolnir.tile_dir` in the Valhalla config at that folder:
 
-```json
-{ "mjolnir": { "tile_extract": "/path/to/washington-valhalla.tar" } }
+```sh
+mkdir -p tiles && tar -xzf washington-valhalla-drive.tar.gz -C tiles
 ```
 
-**What's in it.** All of Valhalla's road, path and ferry data for driving, cycling and walking, with
-its time zones and administrative areas, built with `valhalla_build_admins`,
-`valhalla_build_timezones` and `valhalla_build_tiles`. No elevation and no transit for now.
+```json
+{ "mjolnir": { "tile_dir": "/path/to/tiles", "tile_extract": "" } }
+```
+
+`unpacked_bytes` in `index.json` is the space the tiles take once unpacked.
+
+**What's in it.** Valhalla's road, path and ferry data with its time zones and administrative areas,
+built with `valhalla_build_config`, `valhalla_build_admins`, `valhalla_build_timezones` and
+`valhalla_build_tiles`. No elevation and no transit for now.
 
 **Borders.** A pack covers its state and about 25 km past the state's outline, cut from the
 neighbouring states' extracts, so a route near the state line or just across it works from one pack.
 Along the Canadian and Mexican borders, it holds only the narrow strip past the border that Geofabrik's
 US extracts include, so routes into Canada or Mexico won't work.
 
-**Checks.** Each week's pack must open from the tar alone, find a route at a city centre in the state,
-find a route from there to a road at least 8 km past the state line, and be no more than 30% smaller
-than last week's. A pack that fails isn't published; last week's is carried forward if it has the same
-Valhalla version.
-
-**Manifest** (`<state>-valhalla.json`):
-
-```json
-{
-  "id": "washington",
-  "valhalla": "3.9.3",
-  "built": "2026-12-07T06:00:00Z",
-  "osm_date": "2026-12-06T20:21:02Z",
-  "tiles": 679,
-  "tiles_by_level": { "0": 7, "1": 41, "2": 631 },
-  "buffer_km": 25,
-  "elevation": false,
-  "transit": false,
-  "timezones": "timezone-boundary-builder 2026f",
-  "file": "washington-valhalla.tar",
-  "bytes": 698839040,
-  "sha256": "…",
-  "attribution": "© OpenStreetMap contributors",
-  "licence": "ODbL-1.0"
-}
-```
+**Checks.** Each week, each archive is unpacked and must find a driving route at a city centre in the
+state (the full pack also a walking and a cycling route), find a driving route from there to a road at
+least 8 km past the state line, and be no more than 30% smaller than last week's. A pack that fails
+isn't published; last week's is carried forward if it has the same Valhalla version.
 
 Directions built from these packs must credit OpenStreetMap (see [Attribution](#attribution)).
 
@@ -310,17 +303,26 @@ attributes raises `extras` and is noted here.
           "minzoom": 0,
           "maxzoom": 14
         },
-        "routing": {
-          "file": "washington-valhalla.tar",
-          "bytes": 698839040,
-          "sha256": "…",
-          "format": "valhalla-tar",
-          "valhalla": "3.9.3",
-          "osm_date": "2026-12-06T20:21:02Z",
-          "tiles": 679,
-          "buffer_km": 25,
-          "manifest": "washington-valhalla.json"
-        }
+        "routing": [
+          {
+            "profile": "full",
+            "file": "washington-valhalla.tar.gz",
+            "bytes": 290000000,
+            "unpacked_bytes": 698000000,
+            "sha256": "…",
+            "format": "valhalla-tiles-tar-gz",
+            "valhalla": "3.9.3",
+            "built": "2026-12-07T06:00:00Z",
+            "osm_date": "2026-12-06T20:21:02Z",
+            "tiles": 679,
+            "buffer_km": 25
+          },
+          {
+            "profile": "drive",
+            "file": "washington-valhalla-drive.tar.gz",
+            "…": "the same fields"
+          }
+        ]
       }
     }
   ]
@@ -341,14 +343,17 @@ attributes raises `extras` and is noted here.
 | `parts.map.file`, `bytes`, `sha256` | The file in this release, its size and checksum. |
 | `parts.map.schema`, `extras` | Format versions, see above. |
 | `parts.map.minzoom`, `maxzoom` | Zoom range. |
-| `parts.routing.file`, `bytes`, `sha256` | The routing pack in this release, its size and checksum. |
-| `parts.routing.format`, `valhalla` | `valhalla-tar`, and the Valhalla version the pack needs. |
-| `parts.routing.osm_date`, `tiles`, `buffer_km` | Time of the OpenStreetMap data, number of tiles, and how far past the state line it reaches. |
-| `parts.routing.manifest` | The pack's manifest file in this release. |
-| `parts.routing.carried_forward` | `true` when this week's pack failed its checks and last week's was kept. |
+| `parts.routing[]` | The state's routing packs, one per profile. |
+| `parts.routing[].profile` | `full` (driving, walking, cycling) or `drive` (driving only). |
+| `parts.routing[].file`, `bytes`, `sha256` | The `.tar.gz` in this release, its download size and checksum. |
+| `parts.routing[].unpacked_bytes` | Size of the tiles once unpacked. |
+| `parts.routing[].format`, `valhalla` | `valhalla-tiles-tar-gz`, and the Valhalla version the pack needs. |
+| `parts.routing[].built`, `osm_date` | When the pack was built, and the time of its OpenStreetMap data. |
+| `parts.routing[].tiles`, `buffer_km` | Number of tiles, and how far past the state line the pack reaches. |
+| `parts.routing[].carried_forward` | `true` when this week's pack failed its checks and last week's was kept. |
 
-Each part is published, or carried forward, on its own: a state can have a fresh map and last week's
-routing pack. A state without a routing pack has no `routing`.
+Each part, and each routing pack, is published or carried forward on its own: a state can have a fresh
+map and last week's routing pack. A state without routing packs has no `routing`.
 
 Adding fields or parts is not a breaking change; apps should ignore what they don't know. A later part
 is planned for address search (`places`), so apps that only draw maps won't notice it.
@@ -386,9 +391,10 @@ state:
    flagged on the workflow run but doesn't stop the release.
 5. **Route.** For the states in [`states/routing.txt`](states/routing.txt), widen the state's outline by
    25 km, cut that area from the same merged extracts with Osmium, and run the pinned Valhalla Docker
-   image on it: `valhalla_build_config`, `valhalla_build_admins`, `valhalla_build_tiles` and
-   `valhalla_build_extract`, with the time zone database `valhalla_build_timezones` made once per
-   Valhalla version. Then check the pack as described in [Routing packs](#routing-packs).
+   image on it: `valhalla_build_config`, `valhalla_build_admins` and `valhalla_build_tiles`, once for
+   the full pack and once for the driving-only pack, with the time zone database
+   `valhalla_build_timezones` made once per Valhalla version. Compress each tile directory as a
+   `.tar.gz` and check it as described in [Routing packs](#routing-packs).
 6. **Publish** one release for the week with `index.json`, `states.geojson`, `SHA256SUMS`, the state
    files and the routing packs, and delete releases older than the last 4.
 

@@ -2,7 +2,7 @@
 
 The MIT licence in [LICENSE](LICENSE) covers this repository's code only.
 
-The map files and routing packs published in this project's releases (`*.pmtiles`, `*-valhalla.tar`,
+The map files and routing packs published in this project's releases (`*.pmtiles`, `*-valhalla*.tar.gz`,
 `*-valhalla.json`, `index.json`, `states.geojson`) are
 made from [OpenStreetMap](https://www.openstreetmap.org/) data and are published under the
 [Open Database Licence 1.0 (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/).
