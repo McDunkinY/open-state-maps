@@ -27,8 +27,8 @@ This table shows the first complete build (release `2026-12-01`), about 684 MB f
 [release notes](https://github.com/McDunkinY/weekly-atlas/releases/latest) and in
 [`index.json`](https://github.com/McDunkinY/weekly-atlas/releases/latest/download/index.json).
 
-Nevada, Utah, Montana and Wyoming join from the next weekly build. Their sizes will be added here
-once that release is out.
+Nevada, Utah, Montana, Wyoming and California join from the next weekly build. Their sizes will be
+added here once that release is out.
 
 More states are coming, up to all 50 states, the District of Columbia and Puerto Rico.
 
@@ -300,8 +300,9 @@ state's neighbours and check point are in [`states/catalog.json`](states/catalog
 ### Large states
 
 A standard runner has 4 CPUs, 16 GB of memory, about 14 GB of free disk (about 40 GB after the
-workflow clears unused tools) and 6 hours per job. Before adding a large state, such as California or
-Texas, check that a dry run fits: run the workflow by hand with *Publish* unticked and the state's id
+workflow clears unused tools) and 6 hours per job. California, the largest state so far, fits
+easily: its 1.34 GB extract becomes an 800 MB file in about 15 minutes. Before adding another large
+state, such as Texas, check that a dry run fits: run the workflow by hand with *Publish* unticked and the state's id
 in *Try states*, which builds it alongside the usual states without publishing anything. If it
 doesn't fit, set `"runner"` for that state in `catalog.json` to a larger runner.
 
