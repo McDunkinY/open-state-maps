@@ -117,6 +117,7 @@ jobs:
           path: data/polys
           key: geofabrik-polys-${{ needs.prepare.outputs.month }}-${{ hashFiles('states/build.txt') }}
       - name: Download the whole-US extract
+        timeout-minutes: 120
         run: scripts/download-us.sh data/us
       - name: Cut state extracts
         env:

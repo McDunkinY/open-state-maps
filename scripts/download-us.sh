@@ -15,10 +15,27 @@ get() {
     --silent --show-error -A "$ua" "$@"
 }
 
+# Fetches the extract, resuming after a stalled or dropped connection: a transfer slower than
+# 50 kB/s for 2 minutes is dropped and picked up where it stopped, up to 30 times. Progress goes to
+# the run's annotations, since a silent multi-hour download is otherwise impossible to diagnose.
+fetch_pbf() {
+  local start=$SECONDS try size
+  for try in $(seq 1 30); do
+    if get -C - --speed-limit 50000 --speed-time 120 -o "$dir/us.osm.pbf" "$url"; then
+      size="$(stat -c %s "$dir/us.osm.pbf")"
+      echo "::notice::whole-US download: $size bytes in $((SECONDS - start)) s ($((size / (SECONDS - start + 1) / 1000000)) MB/s), $try connection(s)"
+      return 0
+    fi
+    size="$(stat -c %s "$dir/us.osm.pbf" 2>/dev/null || echo 0)"
+    echo "::warning::whole-US download stalled or dropped after $((SECONDS - start)) s with $size bytes; resuming"
+    sleep 30
+  done
+  return 1
+}
+
 for attempt in 1 2; do
   get -o "$dir/us.osm.pbf.md5" "$url.md5"
-  # -C - resumes a partial file left by a failed attempt.
-  get -C - -o "$dir/us.osm.pbf" "$url"
+  fetch_pbf
   expected="$(cut -d' ' -f1 "$dir/us.osm.pbf.md5")"
   actual="$(md5sum "$dir/us.osm.pbf" | cut -d' ' -f1)"
   if [ "$expected" = "$actual" ]; then
