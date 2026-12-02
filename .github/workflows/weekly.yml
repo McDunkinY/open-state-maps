@@ -83,47 +83,58 @@ jobs:
           path: data/sources
           key: planetiler-sources-${{ steps.date.outputs.month }}
 
-  # One job per Geofabrik extract (each state and each neighbour, once), cached for the week.
-  download:
+  # One download of Geofabrik's whole-US extract, cut into the extracts the builds need (each state
+  # and each neighbour, once). One request a week instead of one per state, which Geofabrik had begun
+  # to refuse. Each state goes up as its own artifact, so a build fetches only what it uses.
+  extracts:
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      max-parallel: 3 # be gentle with Geofabrik
-      matrix:
-        id: ${{ fromJSON(needs.prepare.outputs.extracts) }}
+    timeout-minutes: 240
     steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: cache
+      - name: Install osmium
+        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+      # State outlines rarely change: fetched from Geofabrik at most once a month.
+      - id: polys-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: data/extracts/${{ matrix.id }}
-          key: geofabrik-${{ matrix.id }}-${{ needs.prepare.outputs.week }}
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: scripts/download-extract.sh "${{ matrix.id }}" data/extracts
-      - if: steps.cache.outputs.cache-hit != 'true'
+          path: data/polys
+          key: geofabrik-polys-${{ needs.prepare.outputs.month }}-${{ hashFiles('states/build.txt') }}
+          restore-keys: geofabrik-polys-${{ needs.prepare.outputs.month }}-
+      - name: Fetch outlines
+        env:
+          EXTRACTS: ${{ join(fromJSON(needs.prepare.outputs.extracts), ' ') }}
+        run: scripts/fetch-polys.sh data/polys $EXTRACTS
+      - if: steps.polys-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: data/extracts/${{ matrix.id }}
-          key: geofabrik-${{ matrix.id }}-${{ needs.prepare.outputs.week }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          path: data/polys
+          key: geofabrik-polys-${{ needs.prepare.outputs.month }}-${{ hashFiles('states/build.txt') }}
+      - name: Download the whole-US extract
+        run: scripts/download-us.sh data/us
+      - name: Cut state extracts
+        env:
+          EXTRACTS: ${{ join(fromJSON(needs.prepare.outputs.extracts), ' ') }}
+        run: |
+          scripts/cut-states.sh data/us/us.osm.pbf data/polys data/extracts $EXTRACTS
+          rm -rf data/us
+          du -sh data/extracts
+      - name: Install the artifact client
+        run: npm install --prefix "$RUNNER_TEMP/artifact-client" --no-save --ignore-scripts --no-audit --no-fund @actions/artifact@6.3.1
+      - uses: ./.github/actions/upload-extracts
         with:
-          name: extract-${{ matrix.id }}
-          path: data/extracts/${{ matrix.id }}
-          retention-days: 1
-          compression-level: 0
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: poly-${{ matrix.id }}
-          path: data/extracts/${{ matrix.id }}/${{ matrix.id }}.poly
+          dir: data/extracts
           retention-days: 1
 
   build:
-    needs: [prepare, download]
-    # Run even if some downloads failed: states whose inputs are all there still build.
+    needs: [prepare, extracts]
+    # Run even if some extracts are missing: states whose inputs are all there still build.
     if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ${{ matrix.state.runner }}
     timeout-minutes: 330
@@ -185,7 +196,7 @@ jobs:
           compression-level: 0
 
   publish:
-    needs: [prepare, download, build]
+    needs: [prepare, extracts, build]
     if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60

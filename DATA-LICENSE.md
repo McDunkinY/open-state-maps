@@ -25,7 +25,7 @@ The build also uses:
 - [Natural Earth](https://www.naturalearthdata.com/) data, which is in the public domain.
 - [OSM water polygons](https://osmdata.openstreetmap.de/data/water-polygons.html) from osmdata.openstreetmap.de, derived from OpenStreetMap data (ODbL).
 - OpenMapTiles' lake centerlines, derived from OpenStreetMap data.
-- State extracts and `.poly` outlines from [Geofabrik](https://download.geofabrik.de/), derived from OpenStreetMap data.
+- The US extract and the state `.poly` outlines from [Geofabrik](https://download.geofabrik.de/), derived from OpenStreetMap data.
   `states.geojson` is simplified from those outlines.
 
 OpenStreetMap is a trademark of the OpenStreetMap Foundation. This project is not endorsed by or
