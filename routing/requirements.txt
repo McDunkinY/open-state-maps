@@ -1,0 +1,4 @@
+# For scripts/buffer-poly.py, which widens a state's outline for its routing pack.
+shapely==2.2.0
+pyproj==3.8.0
+numpy==2.5.5

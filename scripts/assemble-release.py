@@ -8,6 +8,11 @@ checks. A state that didn't is carried forward: last week's file is downloaded f
 release, checked against last week's index.json, and listed with its older osm_date. Writes
 release/index.json, release/<id>.pmtiles, release/SHA256SUMS and release-notes.md.
 release/states.geojson must already exist (it's written by `Main outlines`).
+
+Routing packs (states/routing.txt) are handled the same way, on their own: dist/<id>.routing.json,
+dist/<id>-valhalla.tar and dist/<id>-valhalla.json. A pack that failed is carried forward only if
+last week's was built with the same Valhalla version (routing/valhalla.env), because apps must run
+the version the pack was built with. Otherwise the state is published without one that week.
 """
 import argparse
 import hashlib
@@ -21,6 +26,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ATTRIBUTION = "© OpenMapTiles © OpenStreetMap contributors"
 FORMAT = 1
+
+
+def read_env(path):
+    env = {}
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            env[k] = v
+    return env
+
+
+def routing_states():
+    ids = []
+    for line in (ROOT / "states" / "routing.txt").read_text().splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            ids.append(line)
+    return ids
 
 
 def sha256(path):
@@ -54,6 +78,104 @@ def human(n):
         n /= 1024
 
 
+def routing_part(sid, dist, out, latest, previous_entry, valhalla):
+    """This week's routing pack for a state, last week's if this week's failed, or None."""
+    result_file = dist / f"{sid}.routing.json"
+    if result_file.exists():
+        r = json.loads(result_file.read_text())
+        if r["failures"]:
+            print(f"::warning::{sid} routing pack failed its checks: {'; '.join(r['failures'])}")
+        elif r["valhalla"] != valhalla:
+            print(f"::warning::{sid} routing pack was built with Valhalla {r['valhalla']}, not {valhalla}")
+        else:
+            src = dist / r["file"]
+            if sha256(src) != r["sha256"]:
+                sys.exit(f"{sid}: routing pack checksum changed between build and publish")
+            shutil.move(src, out / r["file"])
+            shutil.move(dist / r["manifest"], out / r["manifest"])
+            return {
+                "file": r["file"],
+                "bytes": r["bytes"],
+                "sha256": r["sha256"],
+                "format": "valhalla-tar",
+                "valhalla": r["valhalla"],
+                "osm_date": r["osm_date"],
+                "tiles": r["tiles"],
+                "buffer_km": r["buffer_km"],
+                "manifest": r["manifest"],
+            }
+    else:
+        print(f"::warning::{sid}: no routing pack was built this week")
+    old = ((previous_entry or {}).get("parts") or {}).get("routing")
+    if not old:
+        print(f"::warning::{sid}: no earlier routing pack to carry forward; published without one")
+        return None
+    if old.get("valhalla") != valhalla:
+        print(f"::warning::{sid}: last week's routing pack is Valhalla {old.get('valhalla')}, not {valhalla}; "
+              "not carried forward, published without one")
+        return None
+    print(f"{sid}: carrying forward last week's {old['file']} ({old['osm_date']})")
+    dest = out / old["file"]
+    fetch(latest + old["file"], dest)
+    if sha256(dest) != old["sha256"]:
+        sys.exit(f"{sid}: last week's routing pack doesn't match last week's index.json")
+    fetch(latest + old["manifest"], out / old["manifest"])
+    old = dict(old)
+    old["carried_forward"] = True
+    return old
+
+
+def routing_notes(states, previous, valhalla, base, tag, missing, catalog):
+    with_routing = [s for s in states if "routing" in s["parts"]]
+    if not with_routing and not missing:
+        return [], []
+    banner, notes = [], []
+    old_versions = sorted({
+        s["parts"]["routing"].get("valhalla")
+        for s in (previous or {}).get("states", [])
+        if "routing" in s.get("parts", {})
+    } - {valhalla})
+    if old_versions:
+        banner += [
+            f"> **Routing packs moved to Valhalla {valhalla}** (last release: {', '.join(old_versions)}). "
+            f"Apps must route with Valhalla {valhalla} to read this week's packs. Keep last week's packs "
+            "until the app is updated.",
+            "",
+        ]
+    rows = []
+    for s in with_routing:
+        r = s["parts"]["routing"]
+        note = " (last week's, this week's build failed)" if r.get("carried_forward") else ""
+        rows.append(
+            f"| {s['name']} | [`{r['file']}`]({base}/download/{tag}/{r['file']}) | "
+            f"{human(r['bytes'])} ({r['bytes']:,} bytes) | {r['tiles']:,} | {r['osm_date']}{note} |"
+        )
+    notes += [
+        f"### Routing packs (Valhalla {valhalla})",
+        "",
+        f"Offline routing tiles for [Valhalla](https://github.com/valhalla/valhalla) {valhalla}, one "
+        "uncompressed tar per state, covering the state and about "
+        f"{with_routing[0]['parts']['routing']['buffer_km'] if with_routing else 25} km into its neighbours. "
+        "Each has a `<state>-valhalla.json` manifest. No elevation or transit.",
+        "",
+        "| State | File | Size | Tiles | OpenStreetMap data from |",
+        "| --- | --- | --- | --- | --- |",
+        *rows,
+    ]
+    if missing:
+        notes += ["", "No routing pack this week (failed, nothing with this Valhalla version to carry forward): "
+                  + ", ".join(catalog[m]["name"] for m in missing)]
+    notes += [
+        "",
+        "Routing data © OpenStreetMap contributors, under the ODbL. Time zones from "
+        "[timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder) (ODbL). "
+        "Built with Valhalla (MIT licence). Directions come from volunteer-made data and can be wrong: "
+        "**don't rely on them for navigation safety**.",
+        "",
+    ]
+    return banner, notes
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--tag", required=True)
@@ -70,6 +192,9 @@ def main():
     dist = Path(args.dist)
     latest = f"https://github.com/{args.repo}/releases/latest/download/"
 
+    valhalla = read_env(ROOT / "routing" / "valhalla.env")["VALHALLA_VERSION"]
+    want_routing = routing_states()
+
     outlines = json.loads((out / "states.geojson").read_text())
     bbox = {f["properties"]["id"]: f["bbox"] for f in outlines["features"]}
 
@@ -82,6 +207,7 @@ def main():
     previous_states = {s["id"]: s for s in (previous or {}).get("states", [])}
 
     states, built, carried, missing = [], [], [], []
+    routing_built, routing_carried, routing_missing = [], [], []
     for sid in args.ids.split():
         info = catalog[sid]
         result_file = dist / f"{sid}.result.json"
@@ -111,7 +237,8 @@ def main():
             }
             built.append(sid)
         elif sid in previous_states:
-            entry = previous_states[sid]
+            entry = json.loads(json.dumps(previous_states[sid]))
+            entry["parts"].pop("routing", None)  # decided on its own below
             entry["carried_forward"] = True
             part = entry["parts"]["map"]
             dest = out / part["file"]
@@ -126,6 +253,13 @@ def main():
             print(f"::warning::{sid} failed and has no earlier release to carry forward; it is left out")
             missing.append(sid)
             continue
+        if sid in want_routing:
+            routing = routing_part(sid, dist, out, latest, previous_states.get(sid), valhalla)
+            if routing:
+                entry["parts"]["routing"] = routing
+                routing_built.append(sid) if not routing.get("carried_forward") else routing_carried.append(sid)
+            else:
+                routing_missing.append(sid)
         states.append(entry)
 
     if not built:
@@ -183,10 +317,14 @@ def main():
     ]
     if missing:
         notes += ["", "Not in this release (failed, nothing to carry forward): " + ", ".join(missing)]
+    banner, routing_section = routing_notes(states, previous, valhalla, base, args.tag, routing_missing, catalog)
+    after = next(i for i, l in enumerate(notes) if l.startswith("Apps should read")) + 2
+    notes = banner + notes[:after] + routing_section + notes[after:]
     Path("release-notes.md").write_text("\n".join(notes) + "\n")
 
     print(json.dumps(index, indent=2))
     print(f"built: {built}, carried forward: {carried}, left out: {missing}")
+    print(f"routing packs built: {routing_built}, carried forward: {routing_carried}, left out: {routing_missing}")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,8 @@
 
 The MIT licence in [LICENSE](LICENSE) covers this repository's code only.
 
-The map files published in this project's releases (`*.pmtiles`, `index.json`, `states.geojson`) are
+The map files and routing packs published in this project's releases (`*.pmtiles`, `*-valhalla.tar`,
+`*-valhalla.json`, `index.json`, `states.geojson`) are
 made from [OpenStreetMap](https://www.openstreetmap.org/) data and are published under the
 [Open Database Licence 1.0 (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/).
 See [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright).
@@ -23,6 +24,8 @@ Anyone showing a map made from these files must show this credit, with the links
 The build also uses:
 
 - [Natural Earth](https://www.naturalearthdata.com/) data, which is in the public domain.
+- Time zone polygons from [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder),
+  derived from OpenStreetMap data (ODbL), in the routing packs.
 - [OSM water polygons](https://osmdata.openstreetmap.de/data/water-polygons.html) from osmdata.openstreetmap.de, derived from OpenStreetMap data (ODbL).
 - OpenMapTiles' lake centerlines, derived from OpenStreetMap data.
 - State extracts and `.poly` outlines from [Geofabrik](https://download.geofabrik.de/), derived from OpenStreetMap data, kept up to date with
@@ -31,6 +34,10 @@ The build also uses:
 
 OpenStreetMap is a trademark of the OpenStreetMap Foundation. This project is not endorsed by or
 affiliated with the OpenStreetMap Foundation, OpenMapTiles, MapTiler, Geofabrik or GitHub.
+
+The routing packs are built with [Valhalla](https://github.com/valhalla/valhalla) (MIT licence), which
+is not included in them. Directions computed from them are a produced work and need the
+OpenStreetMap credit, for example "© OpenStreetMap contributors" shown with the route.
 
 The data is provided "as is", without warranty of any kind, and must not be relied on for
 navigation safety.

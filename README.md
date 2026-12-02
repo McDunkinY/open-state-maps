@@ -8,6 +8,10 @@ one [PMTiles](https://github.com/protomaps/PMTiles) file of vector tiles in the
 [OpenMapTiles](https://openmaptiles.org/schema/) schema, so MapLibre and stock OpenMapTiles styles
 work on it unchanged.
 
+Some states also get an offline **routing pack**: the state's road network as
+[Valhalla](https://github.com/valhalla/valhalla) routing tiles, for turn-by-turn directions on the
+device. See [Routing packs](#routing-packs).
+
 > **Independent project.** OpenStreetMap is a trademark of the OpenStreetMap Foundation. This project
 > is not endorsed by or affiliated with the OpenStreetMap Foundation, nor with OpenMapTiles, MapTiler,
 > Geofabrik or GitHub. The maps come with **no warranty** and must not be relied on for safety:
@@ -40,6 +44,8 @@ Every week's release holds:
 | --- | --- |
 | `index.json` | Every state in the release: file names, sizes, checksums, data date, bounds. Apps read this first. |
 | `<state>.pmtiles` | The whole state as vector tiles, zoom 0 to 14. |
+| `<state>-valhalla.tar` | The state's Valhalla routing tiles, for the states in [`states/routing.txt`](states/routing.txt). See [Routing packs](#routing-packs). |
+| `<state>-valhalla.json` | The routing pack's manifest: Valhalla version, build date, data date, tile count. |
 | `states.geojson` | A simplified outline of each state, to tell which state a point is in. |
 | `SHA256SUMS` | Checksums of every file, for downloading by hand. |
 
@@ -89,7 +95,73 @@ curl -s -r 0-126 "$url" | head -c 7   # "PMTiles", from the 127-byte header
 as [OSM Bright](https://github.com/openmaptiles/osm-bright-gl-style) or
 [Positron](https://github.com/openmaptiles/positron-gl-style)) at it as its `openmaptiles` source.
 
+**Resume a download.** Release files take HTTP Range requests, so an interrupted download can carry
+on where it stopped (`curl -C -`, or a `Range: bytes=<have>-` header on the redirected address).
+
 **Stay up to date.** Compare `osm_date` or `sha256` in the latest `index.json` with what you have.
+
+## Routing packs
+
+Each pack is one uncompressed tar of [Valhalla](https://github.com/valhalla/valhalla) routing tiles,
+for routing on the device with no server:
+
+```
+https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington-valhalla.tar
+https://github.com/McDunkinY/weekly-atlas/releases/latest/download/washington-valhalla.json
+```
+
+**Valhalla version.** The packs are built with one fixed Valhalla release, pinned in
+[`routing/valhalla.env`](routing/valhalla.env) (now **3.9.3**, from the official Docker image pinned by
+digest). An app must route with the same Valhalla version: other versions may not read the tiles.
+The version changes only on purpose, in its own change to this repository, and the first release built
+with a new version says so at the top of its notes. A pack is never carried forward across a version
+change. `valhalla` in `index.json` and in the manifest gives the version of each pack.
+
+**Reading it.** The tar is Valhalla's own tile extract (made by `valhalla_build_extract`, with its
+index), so Valhalla reads it in place, without unpacking: point `mjolnir.tile_extract` in the Valhalla
+config at the downloaded file.
+
+```json
+{ "mjolnir": { "tile_extract": "/path/to/washington-valhalla.tar" } }
+```
+
+**What's in it.** All of Valhalla's road, path and ferry data for driving, cycling and walking, with
+its time zones and administrative areas, built with `valhalla_build_admins`,
+`valhalla_build_timezones` and `valhalla_build_tiles`. No elevation and no transit for now.
+
+**Borders.** A pack covers its state and about 25 km past the state's outline, cut from the
+neighbouring states' extracts, so a route near the state line or just across it works from one pack.
+Along the Canadian and Mexican borders, it holds only the narrow strip past the border that Geofabrik's
+US extracts include, so routes into Canada or Mexico won't work.
+
+**Checks.** Each week's pack must open from the tar alone, find a route at a city centre in the state,
+find a route from there to a road at least 8 km past the state line, and be no more than 30% smaller
+than last week's. A pack that fails isn't published; last week's is carried forward if it has the same
+Valhalla version.
+
+**Manifest** (`<state>-valhalla.json`):
+
+```json
+{
+  "id": "washington",
+  "valhalla": "3.9.3",
+  "built": "2026-12-07T06:00:00Z",
+  "osm_date": "2026-12-06T20:21:02Z",
+  "tiles": 679,
+  "tiles_by_level": { "0": 7, "1": 41, "2": 631 },
+  "buffer_km": 25,
+  "elevation": false,
+  "transit": false,
+  "timezones": "timezone-boundary-builder 2026f",
+  "file": "washington-valhalla.tar",
+  "bytes": 698839040,
+  "sha256": "…",
+  "attribution": "© OpenStreetMap contributors",
+  "licence": "ODbL-1.0"
+}
+```
+
+Directions built from these packs must credit OpenStreetMap (see [Attribution](#attribution)).
 
 ## Attribution
 
@@ -117,12 +189,15 @@ Weekly Atlas is built from other people's open work:
 | [OSM water polygons](https://osmdata.openstreetmap.de/data/water-polygons.html), osmdata.openstreetmap.de | Oceans and coastline | ODbL (OpenStreetMap data) |
 | [Natural Earth](https://www.naturalearthdata.com/) | Low-zoom land, lakes and boundaries | Public domain |
 | OpenMapTiles lake centerlines | Lake label placement | Derived from OpenStreetMap data |
+| [timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder) | Time zones in the routing packs | [ODbL 1.0](https://github.com/evansiroky/timezone-boundary-builder/blob/master/LICENSE) (derived from OpenStreetMap data) |
+| [Valhalla](https://github.com/valhalla/valhalla) | Building the routing packs (official Docker image) | [MIT](https://github.com/valhalla/valhalla/blob/master/COPYING) |
 | [Planetiler](https://github.com/onthegomap/planetiler) and its [OpenMapTiles profile](https://github.com/openmaptiles/planetiler-openmaptiles) | Building the tiles | Apache 2.0 and BSD-3-Clause |
 | [Osmium](https://osmcode.org/osmium-tool/) | Updating, cutting and merging extracts | GPL 3.0 (run as a tool, not distributed) |
 | [PMTiles](https://github.com/protomaps/PMTiles) by Protomaps | File format | BSD-3-Clause |
 
-Planetiler and Osmium are downloaded at build time and are not part of this repository or its
-releases.
+Planetiler, Osmium and Valhalla are downloaded at build time and are not part of this repository or
+its releases. The routing packs hold data built by Valhalla, not Valhalla itself; an app that routes on
+them ships its own Valhalla, under Valhalla's MIT licence.
 
 ## File format
 
@@ -234,6 +309,17 @@ attributes raises `extras` and is noted here.
           "extras": 1,
           "minzoom": 0,
           "maxzoom": 14
+        },
+        "routing": {
+          "file": "washington-valhalla.tar",
+          "bytes": 698839040,
+          "sha256": "…",
+          "format": "valhalla-tar",
+          "valhalla": "3.9.3",
+          "osm_date": "2026-12-06T20:21:02Z",
+          "tiles": 679,
+          "buffer_km": 25,
+          "manifest": "washington-valhalla.json"
         }
       }
     }
@@ -251,14 +337,21 @@ attributes raises `extras` and is noted here.
 | `states[].osm_date` | Time of the OpenStreetMap data in the file. |
 | `states[].bounds` | `[west, south, east, north]` of the state's outline, in degrees. |
 | `states[].carried_forward` | `true` when this week's build of the state failed its checks and last week's file was kept. Its `osm_date` is then a week older. |
-| `states[].parts` | The downloadable parts of the state. Today there is `map`. |
+| `states[].parts` | The downloadable parts of the state: `map`, and `routing` for states with a routing pack. |
 | `parts.map.file`, `bytes`, `sha256` | The file in this release, its size and checksum. |
 | `parts.map.schema`, `extras` | Format versions, see above. |
 | `parts.map.minzoom`, `maxzoom` | Zoom range. |
+| `parts.routing.file`, `bytes`, `sha256` | The routing pack in this release, its size and checksum. |
+| `parts.routing.format`, `valhalla` | `valhalla-tar`, and the Valhalla version the pack needs. |
+| `parts.routing.osm_date`, `tiles`, `buffer_km` | Time of the OpenStreetMap data, number of tiles, and how far past the state line it reaches. |
+| `parts.routing.manifest` | The pack's manifest file in this release. |
+| `parts.routing.carried_forward` | `true` when this week's pack failed its checks and last week's was kept. |
 
-Adding fields or parts is not a breaking change; apps should ignore what they don't know. Later parts
-are planned for offline routing (`routing`) and address search (`places`), so apps that only draw
-maps won't notice them.
+Each part is published, or carried forward, on its own: a state can have a fresh map and last week's
+routing pack. A state without a routing pack has no `routing`.
+
+Adding fields or parts is not a breaking change; apps should ignore what they don't know. A later part
+is planned for address search (`places`), so apps that only draw maps won't notice it.
 
 ## Known limits
 
@@ -291,8 +384,13 @@ state:
    Neighbouring states are also compared: every tile at zoom 12 to 14 that is in both files must show
    the same roads, buildings, addresses, points of interest and extra-layer features. A mismatch is
    flagged on the workflow run but doesn't stop the release.
-5. **Publish** one release for the week with `index.json`, `states.geojson`, `SHA256SUMS` and the state
-   files, and delete releases older than the last 4.
+5. **Route.** For the states in [`states/routing.txt`](states/routing.txt), widen the state's outline by
+   25 km, cut that area from the same merged extracts with Osmium, and run the pinned Valhalla Docker
+   image on it: `valhalla_build_config`, `valhalla_build_admins`, `valhalla_build_tiles` and
+   `valhalla_build_extract`, with the time zone database `valhalla_build_timezones` made once per
+   Valhalla version. Then check the pack as described in [Routing packs](#routing-packs).
+6. **Publish** one release for the week with `index.json`, `states.geojson`, `SHA256SUMS`, the state
+   files and the routing packs, and delete releases older than the last 4.
 
 The states that are built are listed one per line in [`states/build.txt`](states/build.txt). Every
 state's neighbours and check point are in [`states/catalog.json`](states/catalog.json).
@@ -308,7 +406,8 @@ doesn't fit, set `"runner"` for that state in `catalog.json` to a larger runner.
 
 ### Building locally
 
-You need Java 21 and osmium-tool.
+You need Java 21 and osmium-tool, and for routing packs Docker and Python 3 with
+[`routing/requirements.txt`](routing/requirements.txt).
 
 ```sh
 scripts/fetch-planetiler.sh                # pinned Planetiler jar into build/
@@ -322,11 +421,12 @@ OpenStreetMap data but is not endorsed by or affiliated with the OpenStreetMap F
 OpenMapTiles is a trademark of MapTiler AG, and GitHub is a trademark of GitHub, Inc. Neither is
 affiliated with this project. Names are used only to say where the data and formats come from.
 
-**No warranty.** The map files, `index.json`, `states.geojson` and the code are provided "as is",
+**No warranty.** The map files, routing packs, `index.json`, `states.geojson` and the code are provided "as is",
 without warranty of any kind, express or implied. That includes accuracy, completeness, availability
 and fitness for a purpose. OpenStreetMap data is made by volunteers and can be wrong, missing or out
 of date. That applies to speed limits, one-way streets, signs, crossings and parking too. **Don't rely
-on these maps for navigation safety or emergencies.** Obey road signs and local laws. In no event
+on these maps or on directions computed from the routing packs for navigation safety or
+emergencies.** Routes may be wrong, closed, unsafe or illegal. Obey road signs and local laws. In no event
 will the maintainer be liable for any claim, damages or other liability arising from their use.
 
 **Share-alike.** The data is under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). You may use
