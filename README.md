@@ -27,6 +27,9 @@ This table shows the first complete build (release `2026-12-01`), about 684 MB f
 [release notes](https://github.com/McDunkinY/weekly-atlas/releases/latest) and in
 [`index.json`](https://github.com/McDunkinY/weekly-atlas/releases/latest/download/index.json).
 
+Nevada, Utah, Montana and Wyoming join from the next weekly build. Their sizes will be added here
+once that release is out.
+
 More states are coming, up to all 50 states, the District of Columbia and Puerto Rico.
 
 ## Download
@@ -131,10 +134,12 @@ standard layers are there: `transportation`, `transportation_name`, `building` (
 
 **Border tiles are complete.** Each state is built from its own extract merged with its neighbours',
 and only the tiles that touch the state's outline are kept. So a tile on a state line holds the roads
-and buildings on both sides, and two neighbouring files hold the same copy of their shared border
-tiles at street zooms; an app can use whichever file it has. At low zooms, where one tile spans
-several states, a tile also reaches states beyond the neighbours and shows only what's in the merged
-extracts. The outline is Geofabrik's, which runs a little past the state line, so the outlines of
+and buildings on both sides, and two neighbouring files show the same roads, buildings, addresses,
+points of interest and extra-layer features in their shared border tiles at street zooms; an app can
+use whichever file it has. Labels and merged shapes on a shared tile can differ slightly between the
+two files, for example the list of routes on a highway that runs on into other states. At low zooms,
+where one tile spans several states, a tile also reaches states beyond the neighbours and shows only
+what's in the merged extracts. The outline is Geofabrik's, which runs a little past the state line, so the outlines of
 neighbouring states overlap slightly. A point in the overlap is in both files.
 
 Along the Canadian and Mexican borders, a file holds only what Geofabrik's US extracts include, which
@@ -278,6 +283,9 @@ state:
 4. **Check** that the file opens, every tile decodes, every layer is present, a city centre in the
    state has roads, buildings and a `road_feature`, and the size is within 30% of last week's.
    A state that fails is not published; last week's file is carried forward instead.
+   Neighbouring states are also compared: every tile at zoom 12 to 14 that is in both files must show
+   the same roads, buildings, addresses, points of interest and extra-layer features. A mismatch is
+   flagged on the workflow run but doesn't stop the release.
 5. **Publish** one release for the week with `index.json`, `states.geojson`, `SHA256SUMS` and the state
    files, and delete releases older than the last 4.
 

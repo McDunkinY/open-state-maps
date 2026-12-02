@@ -206,6 +206,19 @@ jobs:
           pattern: poly-*
           path: data/polys
           merge-multiple: true
+      # Neighbouring states should show the same roads, buildings and other street layers in their shared
+      # zoom 12-14 tiles. A mismatch is a warning on the run, not a failure: the files are still worth
+      # publishing.
+      - name: Check shared border tiles
+        continue-on-error: true
+        env:
+          IDS: ${{ needs.prepare.outputs.ids }}
+        run: |
+          java -cp build/planetiler.jar:profile/target/weekly-atlas-profile.jar \
+            io.github.mcdunkiny.weeklyatlas.Main borders \
+            --catalog=states/catalog.json --dir=dist --ids="$(echo $IDS | tr ' ' ',')" \
+            --report=borders.json | sed 's/\x1b\[[0-9;]*m//g' | grep -E '^(::warning::)?[a-z-]+ / ' | tee borders.log
+          { echo "### Shared border tiles (zoom 12-14)"; echo; sed -e 's/^::warning:://' -e 's/^/- /' borders.log; echo; } >> "$GITHUB_STEP_SUMMARY"
       - name: Assemble release
         env:
           IDS: ${{ needs.prepare.outputs.ids }}
@@ -260,4 +273,5 @@ jobs:
             release/states.geojson
             release/SHA256SUMS
             release-notes.md
+            borders.json
           retention-days: 7

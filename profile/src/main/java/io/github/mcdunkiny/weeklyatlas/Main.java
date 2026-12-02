@@ -14,13 +14,14 @@ import org.openmaptiles.generated.OpenMapTilesSchema;
  *   build    --osm_path=merged.osm.pbf --polygon=state.poly --output=state.pmtiles --sources=dir [planetiler options]
  *   verify   see {@link Verify}
  *   outlines see {@link Outlines}
+ *   borders  see {@link Borders}
  * </pre>
  */
 public class Main {
 
   public static void main(String[] argv) throws Exception {
     if (argv.length == 0) {
-      System.err.println("usage: build|verify|outlines [--options]");
+      System.err.println("usage: build|verify|outlines|borders [--options]");
       System.exit(2);
     }
     String command = argv[0];
@@ -29,6 +30,7 @@ public class Main {
       case "build" -> build(args);
       case "verify" -> System.exit(Verify.run(args));
       case "outlines" -> Outlines.run(args);
+      case "borders" -> Borders.run(args);
       default -> {
         System.err.println("unknown command: " + command);
         System.exit(2);
