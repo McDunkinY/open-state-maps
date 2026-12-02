@@ -9,6 +9,10 @@ on:
         description: Publish a release (untick for a dry run that only builds and checks)
         type: boolean
         default: true
+      try_states:
+        description: Dry runs only. State ids to build as well as states/build.txt, comma-separated (e.g. california)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -44,6 +48,9 @@ jobs:
           echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
           echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
       - id: plan
+        env:
+          # Trying a state is for dry runs: a published release only ever holds states/build.txt.
+          TRY_STATES: ${{ env.PUBLISH != 'true' && inputs.try_states || '' }}
         run: python3 scripts/plan.py
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -206,6 +213,19 @@ jobs:
           pattern: poly-*
           path: data/polys
           merge-multiple: true
+      # Neighbouring states should show the same roads, buildings and other street layers in their shared
+      # zoom 12-14 tiles. A mismatch is a warning on the run, not a failure: the files are still worth
+      # publishing.
+      - name: Check shared border tiles
+        continue-on-error: true
+        env:
+          IDS: ${{ needs.prepare.outputs.ids }}
+        run: |
+          java -cp build/planetiler.jar:profile/target/weekly-atlas-profile.jar \
+            io.github.mcdunkiny.weeklyatlas.Main borders \
+            --catalog=states/catalog.json --dir=dist --ids="$(echo $IDS | tr ' ' ',')" \
+            --report=borders.json | sed 's/\x1b\[[0-9;]*m//g' | grep -E '^(::warning::)?[a-z-]+ / ' | tee borders.log
+          { echo "### Shared border tiles (zoom 12-14)"; echo; sed -e 's/^::warning:://' -e 's/^/- /' borders.log; echo; } >> "$GITHUB_STEP_SUMMARY"
       - name: Assemble release
         env:
           IDS: ${{ needs.prepare.outputs.ids }}
@@ -260,4 +280,5 @@ jobs:
             release/states.geojson
             release/SHA256SUMS
             release-notes.md
+            borders.json
           retention-days: 7

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Turns states/build.txt and states/catalog.json into the build matrix.
 
+TRY_STATES (ids separated by commas or spaces) adds states for a dry run; the workflow sets it only
+when nothing will be published.
+
 Prints JSON with:
   states:   the states to build, with neighbours, check point and runner
   extracts: every Geofabrik extract those builds need (states plus neighbours), each once
@@ -30,6 +33,12 @@ def load():
         wanted.append(line)
     if not wanted:
         sys.exit("states/build.txt lists no states")
+    # A dry run can try more states without listing them in build.txt.
+    for extra in os.environ.get("TRY_STATES", "").replace(",", " ").split():
+        if extra not in by_id:
+            sys.exit(f"TRY_STATES: {extra!r} is not in states/catalog.json")
+        if extra not in wanted:
+            wanted.append(extra)
     return catalog, by_id, wanted
 
 

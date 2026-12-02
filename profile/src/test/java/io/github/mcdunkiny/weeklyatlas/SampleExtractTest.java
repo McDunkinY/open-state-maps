@@ -249,4 +249,49 @@ class SampleExtractTest {
       assertNull(cut.getTile(west));
     }
   }
+
+  @Test
+  void bordersMatchWhenBothFilesComeFromTheSameData() throws Exception {
+    Path cut = build("borders-cut", "polygon", SAMPLE_POLY.toString());
+    Path dir = tmp.resolve("borders");
+    Files.createDirectories(dir);
+    Files.copy(output, dir.resolve("north.pmtiles"));
+    Files.copy(cut, dir.resolve("south.pmtiles"));
+    Path catalog = tmp.resolve("borders-catalog.json");
+    Files.writeString(catalog, """
+      {"states": [
+        {"id": "north", "neighbours": ["south"]},
+        {"id": "south", "neighbours": ["north"]},
+        {"id": "east", "neighbours": ["north"]}
+      ]}
+      """);
+    Path report = tmp.resolve("borders.json");
+    Borders.run(Arguments.of("catalog", catalog.toString(), "dir", dir.toString(), "ids", "north,south,east",
+      "report", report.toString()));
+    var pairs = new com.fasterxml.jackson.databind.ObjectMapper().readTree(report.toFile());
+    assertEquals(1, pairs.size(), pairs.toString());
+    assertTrue(pairs.get(0).get("shared").asLong() > 0);
+    assertEquals(pairs.get(0).get("shared").asLong(), pairs.get(0).get("identical").asLong());
+    assertEquals(0, pairs.get(0).get("streetDiffering").asLong());
+  }
+
+  @Test
+  void bordersReportTilesThatDiffer() throws Exception {
+    // The plain OpenMapTiles profile leaves out the extra layers, so its zoom 14 tiles differ in
+    // layers that neighbours must agree on.
+    Path plain = tmp.resolve("plain.pmtiles");
+    Planetiler.create(Arguments.of("tmpdir", tmp.resolve("plain-tmp").toString(), "threads", "2", "maxzoom", "14",
+        "bounds", "-122.39,47.598,-122.325,47.618"))
+      .setProfile(p -> new OpenMapTilesProfile(p))
+      .addOsmSource(OpenMapTilesProfile.OSM_SOURCE, SAMPLE)
+      .setOutput(plain)
+      .run();
+    var pair = Borders.compare("ours", output, "plain", plain);
+    assertTrue(pair.shared() > 0);
+    assertFalse(pair.streetsMatch());
+    assertFalse(pair.streetExamples().isEmpty());
+    assertTrue(pair.streetExamples().size() <= Borders.MAX_EXAMPLES);
+    assertTrue(pair.layerTiles().containsKey(ExtraLayers.ROAD_FEATURE), pair.layerTiles().toString());
+    assertTrue(Borders.describe(pair).startsWith("::warning::"));
+  }
 }
