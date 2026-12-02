@@ -9,6 +9,10 @@ on:
         description: Publish a release (untick for a dry run that only builds and checks)
         type: boolean
         default: true
+      try_states:
+        description: Dry runs only. State ids to build as well as states/build.txt, comma-separated (e.g. california)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -44,6 +48,9 @@ jobs:
           echo "week=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
           echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
       - id: plan
+        env:
+          # Trying a state is for dry runs: a published release only ever holds states/build.txt.
+          TRY_STATES: ${{ env.PUBLISH != 'true' && inputs.try_states || '' }}
         run: python3 scripts/plan.py
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:

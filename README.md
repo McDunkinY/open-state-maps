@@ -296,8 +296,9 @@ state's neighbours and check point are in [`states/catalog.json`](states/catalog
 
 A standard runner has 4 CPUs, 16 GB of memory, about 14 GB of free disk (about 40 GB after the
 workflow clears unused tools) and 6 hours per job. Before adding a large state, such as California or
-Texas, check that a dry run (run the workflow by hand with *Publish* unticked) fits, and if it
-doesn't, set `"runner"` for that state in `catalog.json` to a larger runner.
+Texas, check that a dry run fits: run the workflow by hand with *Publish* unticked and the state's id
+in *Try states*, which builds it alongside the usual states without publishing anything. If it
+doesn't fit, set `"runner"` for that state in `catalog.json` to a larger runner.
 
 ### Building locally
 
