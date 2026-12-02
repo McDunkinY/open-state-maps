@@ -16,6 +16,21 @@ extracts=data/extracts
 out="dist"
 work="data/work/$id"
 mkdir -p "$out" "$work"
+
+# If a step fails, put the end of its output in the run's annotations, which show on the run page
+# without opening the log.
+mkdir -p data/logs
+log="data/logs/$id.build.log"
+exec > >(tee "$log") 2>&1
+on_error() {
+  local status=$? line=$1 command=$2
+  {
+    printf '::error title=%s failed (exit %s)::%s' "$id" "$status" "$command"
+    tail -n 25 "$log" | grep -v '^::' | cut -c1-300 | sed 's/%/%25/g' | while IFS= read -r l; do printf '%%0A%s' "$l"; done
+    printf '\n'
+  } >&2
+}
+trap 'on_error $LINENO "$BASH_COMMAND"' ERR
 cp_="build/planetiler.jar:profile/target/weekly-atlas-profile.jar"
 
 inputs=("$extracts/$id/$id.osm.pbf")
@@ -27,7 +42,11 @@ osm_date="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$ext
 echo "$id: OSM data from $osm_date"
 
 echo "::group::merge ${inputs[*]}"
-osmium merge --overwrite -o "$work/merged.osm.pbf" "${inputs[@]}"
+osmium merge --overwrite -o "$work/all-versions.osm.pbf" "${inputs[@]}"
+# Extracts from different dates (say, a newly added state next to stored ones) can hold two versions
+# of an object on the border, and osmium merge keeps both, which breaks the build. Keep the newest.
+osmium time-filter --overwrite -o "$work/merged.osm.pbf" "$work/all-versions.osm.pbf"
+rm -f "$work/all-versions.osm.pbf"
 ls -la "$work/merged.osm.pbf"
 for n in $neighbours; do rm -f "$extracts/$n/$n.osm.pbf"; done
 echo "::endgroup::"

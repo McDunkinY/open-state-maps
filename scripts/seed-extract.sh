@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Downloads one Geofabrik extract and its outline into $2/<id>/ and checks it against Geofabrik's .md5.
-#   download-extract.sh washington data/extracts
-# The workflow caches the result for the week, so each file is fetched from Geofabrik at most once a week.
+# Downloads one Geofabrik state extract and its outline into $2/<id>/ and checks it against
+# Geofabrik's .md5.
+#   seed-extract.sh washington data/extracts
+# Only used to seed a state that has no stored extract yet: after that, the weekly build keeps the
+# stored copy up to date with OpenStreetMap's change files and doesn't download it again.
 set -euo pipefail
 id="$1"
 dir="${2:-data/extracts}/$id"
