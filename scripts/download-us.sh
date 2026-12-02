@@ -19,7 +19,13 @@ get() {
 # 50 kB/s for 2 minutes is dropped and picked up where it stopped, up to 30 times. Progress goes to
 # the run's annotations, since a silent multi-hour download is otherwise impossible to diagnose.
 fetch_pbf() {
-  local start=$SECONDS try size
+  local start=$SECONDS try size reporter
+  # Every 15 minutes, note how far the download has got.
+  ( while sleep 900; do
+      echo "::notice::whole-US download: $(stat -c %s "$dir/us.osm.pbf" 2>/dev/null || echo 0) bytes after $((SECONDS - start)) s"
+    done ) &
+  reporter=$!
+  trap 'kill $reporter 2>/dev/null || true' RETURN
   for try in $(seq 1 30); do
     if get -C - --speed-limit 50000 --speed-time 120 -o "$dir/us.osm.pbf" "$url"; then
       size="$(stat -c %s "$dir/us.osm.pbf")"
