@@ -112,12 +112,13 @@ Weekly Atlas is built from other people's open work:
 | --- | --- | --- |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | All map data | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | [OpenMapTiles](https://openmaptiles.org/) schema | Layer and attribute design of the tiles | [CC-BY 4.0](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md) (credit required, as above) |
-| [Geofabrik](https://download.geofabrik.de/) | The US extract and the state `.poly` outlines | ODbL (OpenStreetMap data) |
+| [Geofabrik](https://download.geofabrik.de/) | Each state's first extract and its `.poly` outline | ODbL (OpenStreetMap data) |
+| [OpenStreetMap replication feed](https://planet.openstreetmap.org/replication/) | Weekly updates to the extracts | ODbL (OpenStreetMap data) |
 | [OSM water polygons](https://osmdata.openstreetmap.de/data/water-polygons.html), osmdata.openstreetmap.de | Oceans and coastline | ODbL (OpenStreetMap data) |
 | [Natural Earth](https://www.naturalearthdata.com/) | Low-zoom land, lakes and boundaries | Public domain |
 | OpenMapTiles lake centerlines | Lake label placement | Derived from OpenStreetMap data |
 | [Planetiler](https://github.com/onthegomap/planetiler) and its [OpenMapTiles profile](https://github.com/openmaptiles/planetiler-openmaptiles) | Building the tiles | Apache 2.0 and BSD-3-Clause |
-| [Osmium](https://osmcode.org/osmium-tool/) | Cutting and merging extracts | GPL 3.0 (run as a tool, not distributed) |
+| [Osmium](https://osmcode.org/osmium-tool/) | Updating, cutting and merging extracts | GPL 3.0 (run as a tool, not distributed) |
 | [PMTiles](https://github.com/protomaps/PMTiles) by Protomaps | File format | BSD-3-Clause |
 
 Planetiler and Osmium are downloaded at build time and are not part of this repository or its
@@ -142,7 +143,7 @@ where one tile spans several states, a tile also reaches states beyond the neigh
 what's in the merged extracts. The outline is Geofabrik's, which runs a little past the state line,
 so the outlines of neighbouring states overlap slightly. A point in the overlap is in both files.
 
-Along the Canadian and Mexican borders, a file holds only what Geofabrik's US extract includes, which
+Along the Canadian and Mexican borders, a file holds only what Geofabrik's US extracts include, which
 is a narrow strip past the border.
 
 ### Extra layers
@@ -272,10 +273,13 @@ maps won't notice them.
 A [GitHub Actions workflow](.github/workflows/weekly.yml) runs every Sunday at 06:00 UTC, one job per
 state:
 
-1. **Download** Geofabrik's [whole-US extract](https://download.geofabrik.de/north-america/us.html)
-   once, checked against its `.md5`, and cut it into one extract per state with
-   [Osmium](https://osmcode.org/osmium-tool/), inside each state's Geofabrik `.poly` outline (fetched
-   at most once a month). That is one large download a week rather than one per state.
+1. **Update** each state's OpenStreetMap extract, and its neighbours'. The extracts are kept in the
+   [`osm-data`](https://github.com/McDunkinY/weekly-atlas/releases/tag/osm-data) release. Each week
+   they are brought up to date with that week's changes from OpenStreetMap's
+   [replication feed](https://planet.openstreetmap.org/replication/day/), downloaded once for all
+   states, and cut back to the state's outline with [Osmium](https://osmcode.org/osmium-tool/). A
+   state's extract and `.poly` outline come from [Geofabrik](https://download.geofabrik.de/north-america/us.html)
+   only once, when the state is added. `osm-data` holds the build's inputs, not maps.
 2. **Merge** the state with its neighbours (`osmium merge`).
 3. **Build** with a pinned, checksum-checked [Planetiler](https://github.com/onthegomap/planetiler)
    release, using the [profile](profile/) in this repository: the OpenMapTiles profile plus the extra

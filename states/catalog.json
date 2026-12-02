@@ -1,7 +1,6 @@
 {
   "_comment": "Every state that can be built. Ids are Geofabrik's names under north-america/us/ and never change once published. neighbours are the states whose extracts are merged in so border tiles are complete. check_point is a city centre [lon, lat] that must have roads, buildings and a road_feature. Optional runner overrides the GitHub Actions runner for a large state.",
   "geofabrik_base": "https://download.geofabrik.de/north-america/us/",
-  "geofabrik_us_extract": "https://download.geofabrik.de/north-america/us-latest.osm.pbf",
   "states": [
     {"id": "alabama", "name": "Alabama", "iso": "US-AL", "neighbours": ["florida", "georgia", "mississippi", "tennessee"], "check_point": [-86.8104, 33.5186]},
     {"id": "alaska", "name": "Alaska", "iso": "US-AK", "neighbours": [], "check_point": [-149.89, 61.217]},

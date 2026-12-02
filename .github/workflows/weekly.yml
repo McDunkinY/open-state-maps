@@ -13,6 +13,10 @@ on:
         description: Dry runs only. State ids to build as well as states/build.txt, comma-separated (e.g. california)
         type: string
         default: ""
+      store_data:
+        description: Also store this run's OpenStreetMap extracts in the osm-data release, even in a dry run (to seed or test the store)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,8 +26,12 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # The release that stores each state's OpenStreetMap extract between runs.
+  DATA_RELEASE: osm-data
   # Publishing happens on the default branch only, never from a dry run.
   PUBLISH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish) }}
+  # Extracts are stored for next week whenever a release is published, or when asked to.
+  STORE_DATA: ${{ (github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.publish)) || inputs.store_data }}
 
 jobs:
   prepare:
@@ -83,54 +91,141 @@ jobs:
           path: data/sources
           key: planetiler-sources-${{ steps.date.outputs.month }}
 
-  # One download of Geofabrik's whole-US extract, cut into the extracts the builds need (each state
-  # and each neighbour, once). One request a week instead of one per state, which Geofabrik had begun
-  # to refuse. Each state goes up as its own artifact, so a build fetches only what it uses.
-  extracts:
+  # This week's OpenStreetMap changes, from the planet's daily replication feed, fetched once for
+  # all states. Each state's extract is stored in the osm-data release and brought up to date with
+  # them, so the build doesn't download the state from Geofabrik again every week.
+  changes:
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 90
+    permissions:
+      contents: write # create the osm-data release the first time
+    outputs:
+      have: ${{ steps.fetch.outputs.have }}
     steps:
-      - name: Free disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
-          df -h /
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install osmium
         run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
-      # State outlines rarely change: fetched from Geofabrik at most once a month.
-      - id: polys-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: data/polys
-          key: geofabrik-polys-${{ needs.prepare.outputs.month }}-${{ hashFiles('states/build.txt') }}
-          restore-keys: geofabrik-polys-${{ needs.prepare.outputs.month }}-
-      - name: Fetch outlines
+      - name: Make sure the data release exists
+        if: env.STORE_DATA == 'true'
         env:
-          EXTRACTS: ${{ join(fromJSON(needs.prepare.outputs.extracts), ' ') }}
-        run: scripts/fetch-polys.sh data/polys $EXTRACTS
-      - if: steps.polys-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: data/polys
-          key: geofabrik-polys-${{ needs.prepare.outputs.month }}-${{ hashFiles('states/build.txt') }}
-      - name: Download the whole-US extract
-        timeout-minutes: 120
-        run: scripts/download-us.sh data/us
-      - name: Cut state extracts
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$DATA_RELEASE" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$DATA_RELEASE" --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
+              --title "OpenStreetMap data store (not a map release)" \
+              --notes "Each state's OpenStreetMap extract and outline, kept up to date every week by the build. These are the build's inputs, not the map files: download maps from the latest dated release."
+      - id: fetch
         env:
+          GH_TOKEN: ${{ github.token }}
           EXTRACTS: ${{ join(fromJSON(needs.prepare.outputs.extracts), ' ') }}
         run: |
-          scripts/cut-states.sh data/us/us.osm.pbf data/polys data/extracts $EXTRACTS
-          rm -rf data/us
-          du -sh data/extracts
-      - name: Install the artifact client
-        run: npm install --prefix "$RUNNER_TEMP/artifact-client" --no-save --ignore-scripts --no-audit --no-fund @actions/artifact@6.3.1
-      - uses: ./.github/actions/upload-extracts
+          # Each stored extract is labelled "<id> <OSM data timestamp>"; changes are needed from the oldest.
+          since="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$DATA_RELEASE" --jq '.assets[] | select(.name | endswith(".osm.pbf")) | .label' 2>/dev/null |
+            python3 -c 'import sys; want = set(sys.argv[1:]); ts = sorted(l.split()[1] for l in sys.stdin if len(l.split()) == 2 and l.split()[0] in want); print(ts[0] if ts else "")' $EXTRACTS || true)"
+          if [ -z "$since" ]; then
+            echo "No stored extracts yet: every state is seeded from Geofabrik, no changes needed."
+            echo "have=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir -p data/changes
+          scripts/fetch-changes.sh "$since" data/changes/changes.osc.gz
+          echo "have=true" >> "$GITHUB_OUTPUT"
+      - if: steps.fetch.outputs.have == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          dir: data/extracts
+          name: changes
+          path: data/changes/
+          retention-days: 1
+          compression-level: 0
+
+  # One job per extract (each state and each neighbour, once): the stored extract brought up to
+  # date, or, for a state not stored yet, a fresh one from Geofabrik.
+  extracts:
+    needs: [prepare, changes]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write # store the updated extract in the osm-data release
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        id: ${{ fromJSON(needs.prepare.outputs.extracts) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install osmium
+        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+      - id: stored
+        name: Fetch the stored extract
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ matrix.id }}
+        run: |
+          mkdir -p data/stored
+          if gh release download "$DATA_RELEASE" --repo "$GITHUB_REPOSITORY" -D data/stored \
+              -p "$ID.osm.pbf" -p "$ID.poly" 2>/dev/null && [ -s "data/stored/$ID.osm.pbf" ] && [ -s "data/stored/$ID.poly" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "$ID: stored data from $(osmium fileinfo -g header.option.osmosis_replication_timestamp "data/stored/$ID.osm.pbf")"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "$ID: nothing stored yet, seeding from Geofabrik"
+          fi
+      # Seeding: this week's Geofabrik download, if an earlier run cached one, else a fresh download.
+      - if: steps.stored.outputs.found != 'true'
+        id: seed-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/extracts/${{ matrix.id }}
+          key: geofabrik-${{ matrix.id }}-${{ needs.prepare.outputs.week }}
+          restore-keys: geofabrik-${{ matrix.id }}-
+      - if: steps.stored.outputs.found != 'true'
+        run: scripts/seed-extract.sh "${{ matrix.id }}" data/extracts
+      - if: steps.stored.outputs.found == 'true' && needs.changes.outputs.have == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: changes
+          path: data/changes
+      - if: steps.stored.outputs.found == 'true'
+        name: Bring the stored extract up to date
+        env:
+          ID: ${{ matrix.id }}
+        run: |
+          mkdir -p "data/extracts/$ID"
+          cp "data/stored/$ID.poly" "data/extracts/$ID/"
+          if [ -s data/changes/changes.osc.gz ]; then
+            scripts/update-extract.sh "data/stored/$ID.osm.pbf" "data/stored/$ID.poly" data/changes/changes.osc.gz \
+              "$(cat data/changes/changes.osc.gz.timestamp)" "data/extracts/$ID/$ID.osm.pbf"
+          else
+            echo "::warning::$ID: no OpenStreetMap changes this run; building from the stored data as it is"
+            mv "data/stored/$ID.osm.pbf" "data/extracts/$ID/"
+          fi
+      - name: Store it for next week
+        if: env.STORE_DATA == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ matrix.id }}
+        run: |
+          ts="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "data/extracts/$ID/$ID.osm.pbf")"
+          gh release upload "$DATA_RELEASE" --repo "$GITHUB_REPOSITORY" --clobber \
+            "data/extracts/$ID/$ID.osm.pbf#$ID $ts" "data/extracts/$ID/$ID.poly"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extract-${{ matrix.id }}
+          path: |
+            data/extracts/${{ matrix.id }}/${{ matrix.id }}.osm.pbf
+            data/extracts/${{ matrix.id }}/${{ matrix.id }}.poly
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: poly-${{ matrix.id }}
+          path: data/extracts/${{ matrix.id }}/${{ matrix.id }}.poly
           retention-days: 1
 
   build:
