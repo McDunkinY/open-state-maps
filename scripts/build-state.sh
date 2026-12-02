@@ -42,7 +42,11 @@ osm_date="$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$ext
 echo "$id: OSM data from $osm_date"
 
 echo "::group::merge ${inputs[*]}"
-osmium merge --overwrite -o "$work/merged.osm.pbf" "${inputs[@]}"
+osmium merge --overwrite -o "$work/all-versions.osm.pbf" "${inputs[@]}"
+# Extracts from different dates (say, a newly added state next to stored ones) can hold two versions
+# of an object on the border, and osmium merge keeps both, which breaks the build. Keep the newest.
+osmium time-filter --overwrite -o "$work/merged.osm.pbf" "$work/all-versions.osm.pbf"
+rm -f "$work/all-versions.osm.pbf"
 ls -la "$work/merged.osm.pbf"
 for n in $neighbours; do rm -f "$extracts/$n/$n.osm.pbf"; done
 echo "::endgroup::"
