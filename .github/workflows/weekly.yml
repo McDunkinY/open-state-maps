@@ -126,7 +126,9 @@ jobs:
   # all states. Each state's extract is stored in the osm-data release and brought up to date with
   # them, so the build doesn't download the state from Geofabrik again every week.
   changes:
-    needs: prepare
+    # After seeding, so the changes reach back to the oldest extract, seeded ones included.
+    needs: [prepare, seed]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -173,9 +175,10 @@ jobs:
           compression-level: 0
 
   # Many states with nothing stored yet (adding a batch of states, or rebuilding the store) are seeded
-  # from one download of Geofabrik's whole-US extract, cut here and stored before the extracts jobs
-  # run, because Geofabrik refuses GitHub's runners after a few state downloads. A few missing states
-  # are seeded one by one in their extracts jobs instead. Only runs that store data seed this way.
+  # here from the OpenStreetMap planet file on AWS Open Data, streamed once and cut into states, and
+  # stored before the changes and extracts jobs run, because Geofabrik refuses GitHub's runners after
+  # a few downloads. A few missing states are seeded one by one from Geofabrik in their extracts jobs
+  # instead. Only runs that store data seed this way.
   seed:
     needs: prepare
     runs-on: ubuntu-latest
@@ -185,7 +188,7 @@ jobs:
     outputs:
       ids: ${{ steps.missing.outputs.ids }}
     env:
-      # Seed from the US extract when at least this many states are missing from the store.
+      # Seed from the planet when at least this many states are missing from the store.
       SEED_FROM_US_MIN: 4
     steps:
       - id: missing
@@ -216,18 +219,17 @@ jobs:
         name: Install osmium
         run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
       - if: steps.missing.outputs.ids != ''
-        name: Seed from the US extract
+        name: Seed from the planet file
         env:
           GH_TOKEN: ${{ github.token }}
           IDS: ${{ steps.missing.outputs.ids }}
         run: |
-          # The data release is made by the changes job, which may still be running.
           gh release view "$DATA_RELEASE" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$DATA_RELEASE" --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
               --title "OpenStreetMap data store (not a map release)" \
               --notes "Each state's OpenStreetMap extract and outline, kept up to date every week by the build. These are the build's inputs, not the map files: download maps from the latest dated release." ||
             gh release view "$DATA_RELEASE" --repo "$GITHUB_REPOSITORY" >/dev/null
-          scripts/seed-from-us.sh data/seed $IDS
+          scripts/seed-from-planet.sh data/seed $IDS
 
   # One job per extract (each state and each neighbour, once): the stored extract brought up to
   # date, or, for a state not stored yet, a fresh one from Geofabrik.
@@ -262,9 +264,9 @@ jobs:
             echo "found=true" >> "$GITHUB_OUTPUT"
             echo "$ID: stored data from $(osmium fileinfo -g header.option.osmosis_replication_timestamp "data/stored/$ID.osm.pbf")"
           elif [[ " $SEEDED " == *" $ID "* ]]; then
-            # Seeding from the US extract failed: don't fall back to dozens of single downloads, which
+            # Seeding from the planet failed: don't fall back to dozens of single downloads, which
             # Geofabrik would refuse. States that need this extract are carried forward this week.
-            echo "::error::$ID: was to be seeded from the US extract, which failed; see the seed job"
+            echo "::error::$ID: was to be seeded from the planet file, which failed; see the seed job"
             exit 1
           else
             echo "found=false" >> "$GITHUB_OUTPUT"

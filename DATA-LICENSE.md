@@ -28,7 +28,8 @@ The build also uses:
   derived from OpenStreetMap data (ODbL), in the routing packs.
 - [OSM water polygons](https://osmdata.openstreetmap.de/data/water-polygons.html) from osmdata.openstreetmap.de, derived from OpenStreetMap data (ODbL).
 - OpenMapTiles' lake centerlines, derived from OpenStreetMap data.
-- State extracts and `.poly` outlines from [Geofabrik](https://download.geofabrik.de/), derived from OpenStreetMap data, kept up to date with
+- State extracts and `.poly` outlines from [Geofabrik](https://download.geofabrik.de/), and state extracts cut from the
+  OpenStreetMap planet file on [AWS Open Data](https://registry.opendata.aws/osm/), all OpenStreetMap data, kept up to date with
   OpenStreetMap's own [replication feed](https://planet.openstreetmap.org/replication/).
   `states.geojson` is simplified from those outlines.
 
