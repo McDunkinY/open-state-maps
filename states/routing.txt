@@ -1,0 +1,3 @@
+# States that also get a Valhalla routing pack (<state>-valhalla.tar) every week. Each must be in build.txt.
+washington
+idaho

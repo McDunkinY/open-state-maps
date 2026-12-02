@@ -41,6 +41,7 @@ jobs:
       states: ${{ steps.plan.outputs.states }}
       extracts: ${{ steps.plan.outputs.extracts }}
       ids: ${{ steps.plan.outputs.ids }}
+      routing: ${{ steps.plan.outputs.routing }}
       tag: ${{ steps.date.outputs.tag }}
       built: ${{ steps.date.outputs.built }}
       week: ${{ steps.date.outputs.week }}
@@ -90,6 +91,34 @@ jobs:
         with:
           path: data/sources
           key: planetiler-sources-${{ steps.date.outputs.month }}
+      # Valhalla's time zone database, made once per Valhalla version (the version fixes the time zone
+      # data it downloads) and shared by every state's routing pack.
+      - name: Read the pinned Valhalla version
+        if: steps.plan.outputs.routing != ''
+        run: grep -E '^[A-Z_]+=' routing/valhalla.env >> "$GITHUB_ENV"
+      - id: timezones-cache
+        if: steps.plan.outputs.routing != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/valhalla
+          key: valhalla-timezones-${{ env.VALHALLA_VERSION }}-${{ env.TIMEZONES_VERSION }}
+      - name: Build Valhalla's time zone database
+        if: steps.plan.outputs.routing != '' && steps.timezones-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p data/valhalla
+          docker run --rm -w /tmp "$VALHALLA_IMAGE" valhalla_build_timezones > data/valhalla/timezones.sqlite
+          ls -la data/valhalla
+      - if: steps.plan.outputs.routing != '' && steps.timezones-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/valhalla
+          key: valhalla-timezones-${{ env.VALHALLA_VERSION }}-${{ env.TIMEZONES_VERSION }}
+      - if: steps.plan.outputs.routing != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: valhalla-timezones
+          path: data/valhalla/timezones.sqlite
+          retention-days: 1
 
   # This week's OpenStreetMap changes, from the planet's daily replication feed, fetched once for
   # all states. Each state's extract is stored in the osm-data release and brought up to date with
@@ -284,7 +313,26 @@ jobs:
           df -h /
       - name: Build and check
         run: scripts/build-state.sh "${{ matrix.state.id }}" "${{ matrix.state.neighbours }}" "${{ matrix.state.check_point }}"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # The routing packs are built from the same extracts, after the map, and are published or carried
+      # forward on its own: one failing doesn't hold back the other.
+      - if: ${{ !cancelled() && matrix.state.routing }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: valhalla-timezones
+          path: data/valhalla
+      - name: Build and check the routing packs
+        if: ${{ !cancelled() && matrix.state.routing }}
+        env:
+          BUILT: ${{ needs.prepare.outputs.built }}
+        run: |
+          python3 -m venv data/venv
+          data/venv/bin/pip install --quiet -r routing/requirements.txt
+          export PATH="$PWD/data/venv/bin:$PATH"
+          . routing/valhalla.env
+          docker pull --quiet "$VALHALLA_IMAGE"
+          scripts/build-routing.sh "${{ matrix.state.id }}" "${{ matrix.state.neighbours }}" "${{ matrix.state.check_point }}"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: state-${{ matrix.state.id }}
           path: dist/
@@ -386,6 +434,7 @@ jobs:
             release/index.json
             release/states.geojson
             release/SHA256SUMS
+            release/*-valhalla.json
             release-notes.md
             borders.json
           retention-days: 7
