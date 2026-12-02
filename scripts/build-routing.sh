@@ -115,6 +115,15 @@ km() { python3 -c 'import json,sys
 try: print(json.load(sys.stdin)["trip"]["summary"]["length"])
 except Exception: pass'; }
 
+# pigz writes ordinary gzip on every core (single-threaded gzip took 5 minutes a pack for Washington,
+# and would take 20 for California). Its output doesn't depend on the number of cores.
+if command -v pigz >/dev/null; then
+  gz=(pigz -n -9)
+else
+  echo "::warning::pigz isn't installed; compressing with gzip on one core"
+  gz=(gzip -n -9)
+fi
+
 : > "$work/packs.jsonl"
 status=0
 for profile in full drive; do
@@ -139,7 +148,7 @@ for profile in full drive; do
   unpacked="$(find "$work/$profile" -name '*.gph' -printf '%s\n' | awk '{s += $1} END {print s + 0}')"
   levels="$(cd "$work/$profile" && for l in */; do printf '%s=%s ' "${l%/}" "$(find "$l" -name '*.gph' | wc -l)"; done)"
   tar -C "$work/$profile" --sort=name --owner=0 --group=0 --numeric-owner --mtime="$osm_date" \
-    -cf - . | gzip -n -9 > "$out/$file"
+    -cf - . | "${gz[@]}" > "$out/$file"
   bytes="$(stat -c %s "$out/$file")"
   rm -rf "${work:?}/$profile"
   echo "$id $profile: $file, $bytes bytes ($unpacked unpacked), $tiles tiles ($levels)"
@@ -168,9 +177,11 @@ PY
   done
   # A route across the state line: from the check point to a road 8 km or more past the outline (the
   # probes are 10 km out, and the end may snap at most 2 km). Probes in the sea or in Canada or Mexico
-  # find no road, so try them nearest first until one works.
+  # find no road, so try them nearest first until one works. States with no neighbouring state
+  # (Alaska, Hawaii, Puerto Rico) have nothing across the line to route to, so they skip this.
   cross=""
-  while read -r plon plat; do
+  [ -z "${neighbours// /}" ] && cross="none"
+  while [ -z "$cross" ] && read -r plon plat; do
     d="$(route "{\"locations\":[{\"lon\":$lon,\"lat\":$lat},{\"lon\":$plon,\"lat\":$plat,\"search_cutoff\":2000}],\"costing\":\"auto\",\"units\":\"kilometers\"}" | km)"
     if [ -n "$d" ]; then
       cross="$d"
@@ -179,6 +190,7 @@ PY
     fi
   done < <(python3 -c 'import json,sys; [print(*p) for p in json.load(open(sys.argv[1]))]' "$work/probes.json")
   [ -n "$cross" ] || failures+=("no route from the check point to any point 10 km past the state line")
+  [ "$cross" = none ] && echo "$id $profile: no neighbouring state, so no route across the state line to check"
   [ "$tiles" -gt 0 ] || failures+=("no tiles")
   previous_bytes=0
   if [ -n "$previous_index" ]; then

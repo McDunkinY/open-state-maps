@@ -8,7 +8,7 @@ one [PMTiles](https://github.com/protomaps/PMTiles) file of vector tiles in the
 [OpenMapTiles](https://openmaptiles.org/schema/) schema, so MapLibre and stock OpenMapTiles styles
 work on it unchanged.
 
-Some states also get an offline **routing pack**: the state's road network as
+Every state also gets offline **routing packs**: the state's road network as
 [Valhalla](https://github.com/valhalla/valhalla) routing tiles, for turn-by-turn directions on the
 device. See [Routing packs](#routing-packs).
 
@@ -65,7 +65,8 @@ State file names are the lower-case, hyphenated state name, as Geofabrik names t
 `new-york`, `district-of-columbia`, `puerto-rico`. A name never changes once published.
 
 Releases are tagged with their build date (`2026-12-07`). A new one is built every Sunday at 06:00
-UTC, and the last 2 are kept (with every state, a release is about 10 GB).
+UTC, and the last 2 are kept (with every state, a release is about 11 GB of maps plus the routing
+packs, see [Large states](#large-states)).
 
 ## Using a file
 
@@ -101,7 +102,7 @@ on where it stopped (`curl -C -`, or a `Range: bytes=<have>-` header on the redi
 
 ## Routing packs
 
-Each state in [`states/routing.txt`](states/routing.txt) gets two
+Each state in [`states/routing.txt`](states/routing.txt) (every state in the weekly build) gets two
 [Valhalla](https://github.com/valhalla/valhalla) routing packs, for routing on the device with no
 server:
 
@@ -149,7 +150,8 @@ US extracts include, so routes into Canada or Mexico won't work.
 
 **Checks.** Each week, each archive is unpacked and must find a driving route at a city centre in the
 state (the full pack also a walking and a cycling route), find a driving route from there to a road at
-least 8 km past the state line, and be no more than 30% smaller than last week's. A pack that fails
+least 8 km past the state line (except Alaska, Hawaii and Puerto Rico, which border no other state),
+and be no more than 30% smaller than last week's. A pack that fails
 isn't published; last week's is carried forward if it has the same Valhalla version.
 
 Directions built from these packs must credit OpenStreetMap (see [Attribution](#attribution)).

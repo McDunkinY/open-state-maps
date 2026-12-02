@@ -410,8 +410,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Install osmium
-        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+      - name: Install osmium and pigz
+        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool pigz
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: tools
@@ -473,11 +473,12 @@ jobs:
     needs: [prepare, extracts, build]
     if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # Every state's map and routing packs pass through here twice (downloaded from the build jobs, then
+    # uploaded to the release): about 30 GB each way.
+    timeout-minutes: 300
     permissions:
       contents: write # create releases and delete old ones; nothing else
     steps:
-      # Every state's map file is downloaded here and uploaded again, about 10 GB.
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
@@ -547,7 +548,7 @@ jobs:
             gh release create "$TAG" release/* --title "$TAG" --notes-file release-notes.md \
               --latest --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
           fi
-      # With every state, a release is about 10 GB.
+      # With every state, a release is about 30 GB: 11 GB of maps and the rest routing packs.
       - name: Keep the last ${{ env.KEEP_RELEASES }} weekly releases
         if: env.PUBLISH == 'true'
         env:
