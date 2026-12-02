@@ -405,12 +405,13 @@ state's neighbours and check point are in [`states/catalog.json`](states/catalog
 
 ### Large states
 
-A standard runner has 4 CPUs, 16 GB of memory, about 14 GB of free disk (about 40 GB after the
-workflow clears unused tools) and 6 hours per job. California, the largest state so far, fits
-easily: its 1.34 GB extract becomes an 800 MB file in about 15 minutes. Before adding another large
-state, such as Texas, check that a dry run fits: run the workflow by hand with *Publish* unticked and the state's id
-in *Try states*, which builds it alongside the usual states without publishing anything. If it
-doesn't fit, set `"runner"` for that state in `catalog.json` to a larger runner.
+A standard runner has 4 CPUs, 16 GB of memory, about 14 GB of free disk (more after the workflow
+clears unused tools) and 6 hours per job. Every state fits. In the first all-states dry run
+(2026-12-02) the slowest build was California at 20 minutes (an 800 MB file); Florida (640 MB) and
+Texas (610 MB) took 14 and 13 minutes. Alaska is 460 MB despite its small extract: at its latitude
+the map needs many more tiles for the same area. All 52 files came to about 10.9 GB. If a state ever
+outgrows a standard runner, set `"runner"` for it in `catalog.json` to a larger one, after checking
+with a dry run (*Publish* unticked, the state's id in *Try states*).
 
 ### Building locally
 
