@@ -175,7 +175,7 @@ Weekly Atlas is built from other people's open work:
 | --- | --- | --- |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | All map data | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | [OpenMapTiles](https://openmaptiles.org/) schema | Layer and attribute design of the tiles | [CC-BY 4.0](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md) (credit required, as above) |
-| [Geofabrik](https://download.geofabrik.de/) | State and US `.poly` outlines, and a state's first extract when only a few are added | ODbL (OpenStreetMap data) |
+| [Geofabrik](https://download.geofabrik.de/) | Each state's `.poly` outline, and its first extract when only a few states are added | ODbL (OpenStreetMap data) |
 | [OpenStreetMap planet file](https://registry.opendata.aws/osm/) on AWS Open Data | Each state's first extract when many are added at once | ODbL (OpenStreetMap data) |
 | [OpenStreetMap replication feed](https://planet.openstreetmap.org/replication/) | Weekly updates to the extracts | ODbL (OpenStreetMap data) |
 | [OSM water polygons](https://osmdata.openstreetmap.de/data/water-polygons.html), osmdata.openstreetmap.de | Oceans and coastline | ODbL (OpenStreetMap data) |
@@ -377,9 +377,9 @@ state:
    states, and cut back to the state's outline with [Osmium](https://osmcode.org/osmium-tool/). A
    state's extract and `.poly` outline come from [Geofabrik](https://download.geofabrik.de/north-america/us.html)
    only once, when the state is added. When many states are added at once, the weekly
-   [planet file](https://registry.opendata.aws/osm/) is instead streamed once from AWS Open Data, cut
-   to Geofabrik's US outline and then to each state's outline, since Geofabrik turns away GitHub's
-   runners after a few downloads. `osm-data` holds the build's inputs, not maps.
+   [planet file](https://registry.opendata.aws/osm/) is instead streamed once from AWS Open Data and
+   cut to each state's Geofabrik outline, since Geofabrik turns away GitHub's runners after a few
+   downloads. `osm-data` holds the build's inputs, not maps.
 2. **Merge** the state with its neighbours (`osmium merge`).
 3. **Build** with a pinned, checksum-checked [Planetiler](https://github.com/onthegomap/planetiler)
    release, using the [profile](profile/) in this repository: the OpenMapTiles profile plus the extra
