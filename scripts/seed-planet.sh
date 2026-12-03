@@ -11,6 +11,7 @@
 # bulk downloads. It is made weekly; the next build brings the stored extracts up to date from the
 # replication feed as usual. The planet (about 100 GB) is too big for the runner's disk, so it is
 # never stored: one pass with the simple strategy and one small extract per group keeps memory low.
+# Needs python3 with routing/requirements.txt (to merge each group's outlines).
 set -euo pipefail
 work="$1"; shift
 mkdir -p "$work"
@@ -52,7 +53,11 @@ for gf in "$@"; do
       sleep 1
       sed -e '1d' -e '$d' "$g/$id.poly" # drop the name line and the final END; osmium ignores section names
     done
-    echo "END"; } > "$work/group-$n.poly"
+    echo "END"; } > "$work/group-$n.sections.poly"
+  # Neighbouring outlines overlap along their shared border, and osmium counts a point covered by two
+  # sections as outside (even-odd), which would drop every node near a border between two states of
+  # the same group. So merge the sections into one outline first, widened by 1 km to be safe.
+  python3 "$here/buffer-poly.py" "$work/group-$n.sections.poly" 1 "$work/group-$n.poly"
   groups+=("$n")
   echo "group $n: $(cat "$gf")"
 done
