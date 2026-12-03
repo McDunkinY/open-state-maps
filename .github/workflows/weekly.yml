@@ -17,6 +17,10 @@ on:
         description: Also store this run's OpenStreetMap extracts in the osm-data release, even in a dry run (to seed or test the store)
         type: boolean
         default: false
+      reseed:
+        description: State ids whose stored extracts are cut again from the planet file, comma-separated (with Store data ticked, or when publishing; takes about 2.5 hours)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -198,11 +202,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EXTRACTS: ${{ join(fromJSON(needs.prepare.outputs.extracts), ' ') }}
+          RESEED: ${{ inputs.reseed }}
         run: |
           stored="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$DATA_RELEASE" --jq '.assets[].name' 2>/dev/null || true)"
           missing=""
+          reseed=" $(echo "$RESEED" | tr ',' ' ') "
           for id in $EXTRACTS; do
-            grep -qx "$id.osm.pbf" <<<"$stored" && grep -qx "$id.poly" <<<"$stored" || missing="$missing $id"
+            if [[ "$reseed" == *" $id "* ]]; then
+              missing="$missing $id" # stored, but asked to be cut again from the planet
+            else
+              grep -qx "$id.osm.pbf" <<<"$stored" && grep -qx "$id.poly" <<<"$stored" || missing="$missing $id"
+            fi
           done
           count="$(wc -w <<<"$missing")"
           echo "Not stored yet ($count):$missing"
@@ -232,7 +242,11 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
       - if: steps.missing.outputs.ids != ''
         name: Stream the planet file into groups of states
-        run: scripts/seed-planet.sh data/seed data/seed-groups/*.ids
+        run: |
+          python3 -m venv data/venv
+          data/venv/bin/pip install --quiet -r routing/requirements.txt
+          export PATH="$PWD/data/venv/bin:$PATH"
+          scripts/seed-planet.sh data/seed data/seed-groups/*.ids
       - if: steps.missing.outputs.ids != '' && hashFiles('data/seed/group-1/ids') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -322,8 +336,28 @@ jobs:
           SEEDED: ${{ needs.seed.outputs.ids }}
         run: |
           mkdir -p data/stored
-          if gh release download "$DATA_RELEASE" --repo "$GITHUB_REPOSITORY" -D data/stored \
-              -p "$ID.osm.pbf" -p "$ID.poly" 2>/dev/null && [ -s "data/stored/$ID.osm.pbf" ] && [ -s "data/stored/$ID.poly" ]; then
+          # Is it stored? Asked separately from the download, so a download that fails for a moment
+          # is retried instead of being taken for "nothing stored" (which would mean a Geofabrik
+          # download, often refused from GitHub's runners).
+          stored=""
+          for try in 1 2 3; do
+            stored="$(gh release view "$DATA_RELEASE" --repo "$GITHUB_REPOSITORY" --json assets \
+              --jq "[.assets[].name | select(. == \"$ID.osm.pbf\" or . == \"$ID.poly\")] | length")" && break
+            stored=""
+            sleep 30
+          done
+          [ -n "$stored" ] || { echo "::error::$ID: couldn't list the $DATA_RELEASE release"; exit 1; }
+          if [ "$stored" = 2 ]; then
+            for try in 1 2 3 4 5; do
+              rm -f "data/stored/$ID.osm.pbf" "data/stored/$ID.poly"
+              if gh release download "$DATA_RELEASE" --repo "$GITHUB_REPOSITORY" -D data/stored \
+                  -p "$ID.osm.pbf" -p "$ID.poly" && [ -s "data/stored/$ID.osm.pbf" ] && [ -s "data/stored/$ID.poly" ]; then
+                break
+              fi
+              [ "$try" = 5 ] && { echo "::error::$ID: the stored extract couldn't be downloaded"; exit 1; }
+              echo "$ID: download failed (try $try), retrying in $((try * 30)) s"
+              sleep $((try * 30))
+            done
             echo "found=true" >> "$GITHUB_OUTPUT"
             echo "$ID: stored data from $(osmium fileinfo -g header.option.osmosis_replication_timestamp "data/stored/$ID.osm.pbf")"
           elif [[ " $SEEDED " == *" $ID "* ]]; then
@@ -410,8 +444,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Install osmium
-        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+      - name: Install osmium and pigz
+        run: sudo apt-get update -q && sudo apt-get install -y -q osmium-tool pigz
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: tools
@@ -473,11 +507,12 @@ jobs:
     needs: [prepare, extracts, build]
     if: ${{ !cancelled() && needs.prepare.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # Every state's map and routing packs pass through here twice (downloaded from the build jobs, then
+    # uploaded to the release): about 30 GB each way.
+    timeout-minutes: 300
     permissions:
       contents: write # create releases and delete old ones; nothing else
     steps:
-      # Every state's map file is downloaded here and uploaded again, about 10 GB.
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
@@ -547,7 +582,7 @@ jobs:
             gh release create "$TAG" release/* --title "$TAG" --notes-file release-notes.md \
               --latest --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
           fi
-      # With every state, a release is about 10 GB.
+      # With every state, a release is about 30 GB: 11 GB of maps and the rest routing packs.
       - name: Keep the last ${{ env.KEEP_RELEASES }} weekly releases
         if: env.PUBLISH == 'true'
         env:

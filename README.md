@@ -8,7 +8,7 @@ one [PMTiles](https://github.com/protomaps/PMTiles) file of vector tiles in the
 [OpenMapTiles](https://openmaptiles.org/schema/) schema, so MapLibre and stock OpenMapTiles styles
 work on it unchanged.
 
-Some states also get an offline **routing pack**: the state's road network as
+Every state also gets offline **routing packs**: the state's road network as
 [Valhalla](https://github.com/valhalla/valhalla) routing tiles, for turn-by-turn directions on the
 device. See [Routing packs](#routing-packs).
 
@@ -65,7 +65,8 @@ State file names are the lower-case, hyphenated state name, as Geofabrik names t
 `new-york`, `district-of-columbia`, `puerto-rico`. A name never changes once published.
 
 Releases are tagged with their build date (`2026-12-07`). A new one is built every Sunday at 06:00
-UTC, and the last 2 are kept (with every state, a release is about 10 GB).
+UTC, and the last 2 are kept (with every state, a release is about 11 GB of maps plus the routing
+packs, see [Large states](#large-states)).
 
 ## Using a file
 
@@ -101,7 +102,7 @@ on where it stopped (`curl -C -`, or a `Range: bytes=<have>-` header on the redi
 
 ## Routing packs
 
-Each state in [`states/routing.txt`](states/routing.txt) gets two
+Each state in [`states/routing.txt`](states/routing.txt) (every state in the weekly build) gets two
 [Valhalla](https://github.com/valhalla/valhalla) routing packs, for routing on the device with no
 server:
 
@@ -149,7 +150,8 @@ US extracts include, so routes into Canada or Mexico won't work.
 
 **Checks.** Each week, each archive is unpacked and must find a driving route at a city centre in the
 state (the full pack also a walking and a cycling route), find a driving route from there to a road at
-least 8 km past the state line, and be no more than 30% smaller than last week's. A pack that fails
+least 8 km past the state line (except Alaska, Hawaii and Puerto Rico, which border no other state),
+and be no more than 30% smaller than last week's. A pack that fails
 isn't published; last week's is carried forward if it has the same Valhalla version.
 
 Directions built from these packs must credit OpenStreetMap (see [Attribution](#attribution)).
@@ -379,7 +381,8 @@ state:
    only once, when the state is added. When many states are added at once, the weekly
    [planet file](https://registry.opendata.aws/osm/) is instead streamed once from AWS Open Data and
    cut to each state's Geofabrik outline, since Geofabrik turns away GitHub's runners after a few
-   downloads. `osm-data` holds the build's inputs, not maps.
+   downloads. A stored extract can be cut again the same way with the workflow's *Reseed* input
+   (state ids, with *Store data* ticked). `osm-data` holds the build's inputs, not maps.
 2. **Merge** the state with its neighbours (`osmium merge`).
 3. **Build** with a pinned, checksum-checked [Planetiler](https://github.com/onthegomap/planetiler)
    release, using the [profile](profile/) in this repository: the OpenMapTiles profile plus the extra
@@ -409,9 +412,16 @@ A standard runner has 4 CPUs, 16 GB of memory, about 14 GB of free disk (more af
 clears unused tools) and 6 hours per job. Every state fits. In the first all-states dry run
 (2026-12-02) the slowest build was California at 20 minutes (an 800 MB file); Florida (640 MB) and
 Texas (610 MB) took 14 and 13 minutes. Alaska is 460 MB despite its small extract: at its latitude
-the map needs many more tiles for the same area. All 52 files came to about 10.9 GB. If a state ever
-outgrows a standard runner, set `"runner"` for it in `catalog.json` to a larger one, after checking
-with a dry run (*Publish* unticked, the state's id in *Try states*).
+the map needs many more tiles for the same area. All 52 files came to about 10.9 GB.
+
+The routing packs roughly double that. In the first dry run with routing packs for every state
+(2026-12-03), the full packs came to about 9.9 GB and the driving-only packs to about 7.6 GB, so a
+release is about 29 GB. The largest files are California (full 666 MB, driving only 483 MB) and Texas
+(626 MB and 525 MB), well inside GitHub's 2 GB limit per file. California's whole job, map and both
+packs, took 43 minutes. GitHub doesn't limit a release's total size; 2 weekly releases are kept.
+
+If a state ever outgrows a standard runner, set `"runner"` for it in `catalog.json` to a larger one,
+after checking with a dry run (*Publish* unticked, the state's id in *Try states*).
 
 ### Building locally
 
