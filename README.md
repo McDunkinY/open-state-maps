@@ -415,8 +415,8 @@ Texas (610 MB) took 14 and 13 minutes. Alaska is 460 MB despite its small extrac
 the map needs many more tiles for the same area. All 52 files came to about 10.9 GB.
 
 The routing packs roughly double that. In the first dry run with routing packs for every state
-(2026-12-03, 47 states measured and the other 5 estimated), the full packs came to about 9.7 GB and the driving-only packs to about 7.5 GB, so a
-release is about 28 GB. The largest files are California (full 666 MB, driving only 483 MB) and Texas
+(2026-12-03), the full packs came to about 9.9 GB and the driving-only packs to about 7.6 GB, so a
+release is about 29 GB. The largest files are California (full 666 MB, driving only 483 MB) and Texas
 (626 MB and 525 MB), well inside GitHub's 2 GB limit per file. California's whole job, map and both
 packs, took 43 minutes. GitHub doesn't limit a release's total size; 2 weekly releases are kept.
 
